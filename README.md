@@ -5,7 +5,7 @@ Universelle Windows-Desktop-App der **neXt work AG** zur faktenbasierten Erstell
 ## Kernfunktionen (v2.0)
 - **Kein Betterbird-Zwang:** Universeller Drag & Drop- / Datei- & Ordner-Workflow (PDF, DOCX, Bilder, TXT/MD).
 - **Hartes Vertex AI Europe West Lock:** Ausschliesslich `europe-west6` (Zürich), `eu`, `europe-west3` (Frankfurt), `europe-west4` (Niederlande), `europe-west1` (Belgien), `europe-west9` (Paris) — API-Key (Standard) oder Service-Account JSON im Windows Credential Manager.
-- **Live-Modellprüfung & Zweck-Karten:** Testet ausschliesslich Gemini-4-Modelle (`gemini-4-hydrogen`, `gemini-4-helium`, `gemini-4-neon`, `gemini-4-carbon`) live gegen den gewählten EU-Endpoint.
+- **Live-Modellprüfung & Zweck-Karten:** Testet ausschliesslich Gemini-4-Modelle (`gemini-4-hydrogen`, `gemini-4-argon`, `gemini-4-neon`, `gemini-4-carbon`) live gegen den gewählten EU-Endpoint.
 - **Vollseiten-Datenschutzscan (offline):** Prüft *jede* Seite mehrseitiger Scan-PDFs per RapidOCR auf AHV-Karten, CH/LI-IBAN, MRZ-Ausweise, Führerausweise und Arztzeugnisse.
 - **Inline-Editor & Berater-Check:** Dossier-Felder direkt vor dem DOCX-Export korrigierbar.
 - **NeXt Match CRM Branding:** `#1b2538` Navy + `#f97316 → #dc2626` Orange-Rot-Gradient, `nG`-Icon.

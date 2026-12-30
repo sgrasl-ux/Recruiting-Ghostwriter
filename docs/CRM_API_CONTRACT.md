@@ -22,7 +22,7 @@ Desktop-App (Windows)                       neXt Match CRM (europe-west6)       
 - Jeder API-Call trägt `Authorization: Bearer <token>`.
 - Das CRM prüft bei jedem Aufruf, ob der Benutzer aktiv ist und die Berechtigung **`ghostwriter`** besitzt.
 - **EU-Region-Lock:** Ausschliesslich `europe-west6` (Zürich) oder freigegebene EU-Regionen (`eu`, `europe-west1`, `europe-west3`, `europe-west4`, `europe-west9`).
-- **Qualitäts-Lock:** Ausschliesslich **Gemini-4-Modelle** (`gemini-4-hydrogen`, `gemini-4-helium`, `gemini-4-neon`, `gemini-4-carbon`).
+- **Qualitäts-Lock:** Ausschliesslich **Gemini-4-Modelle** (`gemini-4-hydrogen`, `gemini-4-argon`, `gemini-4-neon`, `gemini-4-carbon`).
 - **Kein Logging** von `prompt`-Inhalten oder Kandidatendaten.
 
 ---
@@ -111,9 +111,9 @@ Fehler: `401` (Token abgelaufen/ungültig), `403` (kein Ghostwriter-Recht).
 {
   "models": [
     { "id": "gemini-4-hydrogen", "available": true, "latency_ms": 420 },
-    { "id": "gemini-4-helium",   "available": true, "latency_ms": 210 },
-    { "id": "gemini-4-neon",     "available": false, "detail": "In europe-west6 nicht freigeschaltet." },
-    { "id": "gemini-4-carbon",   "available": false, "detail": "Nur auf Anfrage aktiv." }
+    { "id": "gemini-4-argon",    "available": true, "latency_ms": 210 },
+    { "id": "gemini-4-neon",     "available": true, "latency_ms": 300 },
+    { "id": "gemini-4-carbon",   "available": true, "latency_ms": 650 }
   ]
 }
 ```
