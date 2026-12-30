@@ -431,8 +431,20 @@ def test_iap_dual_lock_and_refresh():
         _crm_request,
         build_crm_headers,
         decode_jwt_payload,
+        load_iap_oauth_client_json,
         verify_email_binding,
     )
+
+    # 0. OAuth JSON loader parses Google Cloud "installed" format
+    with mock.patch("app.crm_auth.save_iap_client_secret") as mock_save_sec:
+        parsed_json = load_iap_oauth_client_json(json.dumps({
+            "installed": {
+                "client_id": DEFAULT_IAP_CLIENT_ID,
+                "client_secret": "fake_test_secret_123",
+            }
+        }))
+        assert parsed_json["client_id"] == DEFAULT_IAP_CLIENT_ID
+        mock_save_sec.assert_called_once_with("fake_test_secret_123")
 
     def _make_fake_jwt(email: str, exp: int) -> str:
         hdr = base64.urlsafe_b64encode(json.dumps({"alg": "RS256"}).encode()).rstrip(b"=").decode()

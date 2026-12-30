@@ -114,6 +114,20 @@ def save_iap_client_secret(client_secret: str) -> None:
     set_secret(IAP_CLIENT_SECRET_KEY, (client_secret or "").strip())
 
 
+def load_iap_oauth_client_json(raw_json: str) -> Dict[str, str]:
+    """Parse Google Cloud Desktop OAuth client_secret_*.json and save secret to keyring."""
+    data = json.loads(raw_json)
+    section = data.get("installed") or data.get("web") or data
+    if not isinstance(section, dict):
+        raise ValueError("Ungültiges Google OAuth JSON-Format.")
+    client_id = str(section.get("client_id") or "").strip()
+    client_secret = str(section.get("client_secret") or "").strip()
+    if not client_id or not client_secret:
+        raise ValueError("In der JSON-Datei fehlen 'client_id' oder 'client_secret'.")
+    save_iap_client_secret(client_secret)
+    return {"client_id": client_id, "client_secret_saved": "true"}
+
+
 def has_iap_client_secret() -> bool:
     return bool(get_iap_client_secret())
 

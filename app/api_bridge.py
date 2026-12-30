@@ -35,6 +35,7 @@ from app.crm_auth import (
     get_iap_email,
     has_iap_client_secret,
     has_iap_session,
+    load_iap_oauth_client_json,
     normalize_crm_base_url,
     save_iap_client_secret,
 )
@@ -200,6 +201,32 @@ class GhostwriterAPI:
             "project_id": info.get("project_id", ""),
             "client_email": info.get("client_email", ""),
         }
+
+    def pick_iap_oauth_json(self) -> Dict[str, Any]:
+        if not self._window:
+            return {"ok": False, "error": "Fenster nicht initialisiert."}
+        import webview
+        files = self._window.create_file_dialog(
+            webview.FileDialog.OPEN,
+            allow_multiple=False,
+            file_types=("Google OAuth JSON (*.json)",),
+        )
+        if not files:
+            return {"ok": False, "cancelled": True}
+        try:
+            raw = Path(files[0]).read_text(encoding="utf-8")
+            parsed = load_iap_oauth_client_json(raw)
+            cfg = load_config()
+            cfg["iap_oauth_client_id"] = parsed["client_id"]
+            cfg["vertex_auth_mode"] = "crm_proxy"
+            save_config(cfg)
+            return {
+                "ok": True,
+                "client_id": parsed["client_id"],
+                "state": self.get_initial_state(),
+            }
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def start_crm_login(self, crm_base_url: str = "", iap_client_secret_new: str = "") -> Dict[str, Any]:
         cfg = load_config()

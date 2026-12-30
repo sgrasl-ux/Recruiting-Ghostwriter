@@ -8,6 +8,39 @@
 </head>
 <body>
   <div id="app">
+    <!-- Clean Login Screen (shown automatically when CRM login is required) -->
+    <div id="login-screen" class="login-screen hidden">
+      <div class="login-card">
+        <div class="login-mark" aria-hidden="true">nG</div>
+        <h1 class="login-title">Willkommen bei neXt Ghostwriter</h1>
+        <p class="login-sub">Melde dich mit deinem <strong>neXt work</strong> Konto an, um Dossiers sicher zu erstellen.</p>
+
+        <div id="login-secret-setup" class="login-setup hidden">
+          <div class="login-setup-text">Einmalige Einrichtung: Google OAuth JSON-Datei auswählen</div>
+          <button type="button" id="btn-login-load-json" class="btn secondary md full-w">
+            OAuth-JSON-Datei wählen…
+          </button>
+        </div>
+
+        <button type="button" id="btn-login-start" class="btn accent xl full-w">
+          Mit neXt CRM anmelden
+        </button>
+
+        <button type="button" id="btn-login-cancel" class="btn ghost md full-w hidden" style="margin-top:8px;">
+          Abbrechen
+        </button>
+
+        <div id="login-status-msg" class="login-status hidden"></div>
+        <div id="login-error-msg" class="result-toast error hidden" style="text-align:left;"></div>
+
+        <div class="login-foot">
+          <span class="login-host" id="login-host-label">crm.nextwork.ch</span>
+          <span class="login-sep">·</span>
+          <button type="button" id="btn-login-settings" class="link-btn">Einstellungen</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Refined Satin Header -->
     <header class="topbar">
       <div class="topbar-left">
@@ -357,7 +390,10 @@
                 </div>
                 <div class="field" id="crm-iap-secret-prompt" style="margin-bottom:10px;">
                   <label for="cfg-iap-secret">Google IAP Client-Secret <span class="opt-tag">einmalig · lokal im Tresor</span></label>
-                  <input id="cfg-iap-secret" class="input" type="password" placeholder="Aus der Google Cloud Console einfügen (nie im Git-Repo)" />
+                  <div class="input-row">
+                    <input id="cfg-iap-secret" class="input" type="password" placeholder="Secret einfügen oder JSON wählen…" />
+                    <button type="button" id="btn-load-iap-json" class="btn sm secondary">OAuth-JSON…</button>
+                  </div>
                 </div>
                 <div class="crm-login-row">
                   <button type="button" id="btn-crm-login" class="btn primary md">Mit neXt CRM anmelden</button>
