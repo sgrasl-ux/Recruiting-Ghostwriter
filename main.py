@@ -31,6 +31,13 @@ def get_base_dir() -> Path:
 
 
 def main():
+    # Ensure Windows taskbar groups & icons use our app identity instead of python.exe
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("neXtWork.RecruitingGhostwriter.2")
+    except Exception:
+        pass
+
     log = _setup_logging()
     log.info("Starting %s %s", APP_FULL_NAME, APP_VERSION)
 
