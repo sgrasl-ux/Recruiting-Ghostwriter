@@ -223,6 +223,9 @@
     if (boot.logo_dark_url) {
       $("#brand-logo").src = boot.logo_dark_url;
     }
+    if (boot.official_logo_light_url) {
+      $("#login-brand-logo").src = boot.official_logo_light_url;
+    }
     $("#app-version-label").textContent = "v" + boot.app_version;
 
     const updBtn = $("#btn-update-badge");

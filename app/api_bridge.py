@@ -120,6 +120,8 @@ class GhostwriterAPI:
             "app_version": APP_VERSION,
             "logo_dark_url": self._asset_data_url("brand_logo_dark.svg"),
             "logo_light_url": self._asset_data_url("brand_logo_light.svg"),
+            "official_logo_light_url": self._asset_data_url("nextwork_logo_official.svg"),
+            "official_x_url": self._asset_data_url("nextwork_x_red.svg"),
             "config": cfg,
             "allowed_regions": ALLOWED_REGIONS,
             "model_catalog": VERTEX_MODEL_CATALOG,

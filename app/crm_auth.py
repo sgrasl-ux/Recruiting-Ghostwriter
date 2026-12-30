@@ -456,7 +456,7 @@ def _result_html(ok: bool, title: str, message: str) -> bytes:
 <style>
   body {{
     margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: #f5f3ef; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color: #111827;
+    background: #f5f5f4; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; color: #1d1d1b;
   }}
   .card {{
     background: #fff; padding: 36px 40px; border-radius: 22px; max-width: 440px; width: 90%;
