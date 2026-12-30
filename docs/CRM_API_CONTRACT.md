@@ -165,7 +165,7 @@ Fehler: `401` (neu anmelden), `403` (kein Recht), `429` (Rate-Limit), `503` (Ver
 ---
 
 ## Empfohlene Menü-Integration im neXt Match CRM
-- Menüpunkt **„Tools → neXt Ghostwriter“**:
+- Im **Einstellungen-Dropdown-Menü** → **„neXt Ghostwriter“**:
   - Kurze Erklärung (1 Satz)
   - Download-Button für `neXt-Ghostwriter-Setup-2.0.0.exe`
-  - Im Admin-Bereich: Checkbox **`Ghostwriter-Zugang`** pro Benutzer + einfache Statistik (Anzahl Dossiers pro Berater/Monat, ohne Kandidatendaten)
+  - Anzeige des eigenen Ghostwriter-Zugriffsstatus (und für Admins: Checkbox **`Ghostwriter-Zugang`** pro Benutzer + einfache Statistik: Anzahl Dossiers pro Berater/Monat, ohne Kandidatendaten)
