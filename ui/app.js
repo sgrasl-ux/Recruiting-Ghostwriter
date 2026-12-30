@@ -422,6 +422,7 @@
       });
     });
     dz.addEventListener("drop", async (e) => {
+      if (window.__nativeDropEnabled) return;
       const dtFiles = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
       if (!dtFiles.length) return;
       if (dtFiles.some((f) => f.pywebviewFullPath)) return;

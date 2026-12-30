@@ -74,6 +74,7 @@ def main():
                 threading.Thread(target=_worker, daemon=True).start()
 
             window.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
+            window.evaluate_js("window.__nativeDropEnabled = true;")
             log.info("Native drag & drop attached")
         except Exception as exc:
             log.warning("Native drag & drop unavailable (HTML5 fallback active): %s", exc)

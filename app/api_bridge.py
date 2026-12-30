@@ -1,10 +1,12 @@
 import base64
+import hashlib
 import io
 import json
 import logging
 import os
 import shutil
 import tempfile
+import threading
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -72,6 +74,7 @@ class GhostwriterAPI:
         self._last_pdf_path: str = ""
         self._last_model_probe: Optional[Dict[str, Any]] = None
         self._crm_login = CRMLoginSession()
+        self._files_lock = threading.Lock()
 
     def _attach_window(self, window):
         self._window = window
@@ -370,6 +373,13 @@ class GhostwriterAPI:
             return {"ok": False, "cancelled": True, "files": self._public_scanned_files()}
         return self.add_paths([str(res[0])])
 
+    def _file_sha256(self, fp: Path) -> str:
+        h = hashlib.sha256()
+        with open(fp, "rb") as fh:
+            for chunk in iter(lambda: fh.read(65536), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
     def add_paths(self, paths: List[str]) -> Dict[str, Any]:
         from app.pii_scanner import classify_document_offline
         expanded: List[Path] = []
@@ -382,25 +392,42 @@ class GhostwriterAPI:
             elif p.is_file() and p.suffix.lower() in SUPPORTED_EXTS:
                 expanded.append(p)
 
-        existing = {f["path"] for f in self._scanned_files}
-        for fp in expanded:
-            s = str(fp.resolve())
-            if s in existing:
-                continue
-            info = classify_document_offline(s)
-            self._scanned_files.append(info)
-            existing.add(s)
+        with self._files_lock:
+            existing_paths = {os.path.normcase(str(Path(f["path"]).resolve())) for f in self._scanned_files}
+            existing_hashes = {f.get("_sha256") for f in self._scanned_files if f.get("_sha256")}
+            for fp in expanded:
+                resolved = fp.resolve()
+                norm_p = os.path.normcase(str(resolved))
+                if norm_p in existing_paths:
+                    continue
+                try:
+                    digest = self._file_sha256(resolved)
+                except Exception:
+                    digest = ""
+                if digest and digest in existing_hashes:
+                    continue
+                info = classify_document_offline(str(resolved))
+                info["_sha256"] = digest
+                self._scanned_files.append(info)
+                existing_paths.add(norm_p)
+                if digest:
+                    existing_hashes.add(digest)
 
         return {"ok": True, "files": self._public_scanned_files()}
 
     def add_uploaded_file_bytes(self, filename: str, b64_content: str) -> Dict[str, Any]:
+        raw_bytes = base64.b64decode(b64_content)
+        digest = hashlib.sha256(raw_bytes).hexdigest()
+        with self._files_lock:
+            if any(f.get("_sha256") == digest for f in self._scanned_files):
+                return {"ok": True, "files": self._public_scanned_files(), "duplicate": True}
         safe_name = Path(filename).name
         dest_dir = self._temp_dir / "dropped"
         dest_dir.mkdir(parents=True, exist_ok=True)
         dest = dest_dir / safe_name
         if dest.exists():
             dest = dest_dir / f"{uuid.uuid4().hex[:6]}_{safe_name}"
-        dest.write_bytes(base64.b64decode(b64_content))
+        dest.write_bytes(raw_bytes)
         return self.add_paths([str(dest)])
 
     def toggle_file_ai(self, index: int, force_override: bool = False) -> Dict[str, Any]:
