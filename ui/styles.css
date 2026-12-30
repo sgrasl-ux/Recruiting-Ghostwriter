@@ -675,7 +675,8 @@ html, body {
   box-shadow: 0 6px 22px -6px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
-  min-height: 660px;
+  flex-shrink: 0;
+  min-height: 680px;
 }
 .cv-logo-wrap { display: flex; justify-content: center; }
 .cv-logo-wrap.mini img { height: 28px; width: auto; margin-bottom: 10px; }
@@ -683,7 +684,7 @@ html, body {
 
 .cv-cover { align-items: center; text-align: center; }
 .cv-confidential { font-size: 16px; color: #1d1d1b; margin: 6px 0 14px; }
-.cv-rule { width: 100%; height: 1px; background: #1d1d1b; }
+.cv-rule { width: 100%; height: 1px; background: #1d1d1b; flex-shrink: 0; }
 .cv-cover-title { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; margin-top: 26px; }
 .cv-cover-von { font-size: 15px; margin: 14px 0; }
 .cv-cover-name { font-size: 17px; font-weight: 700; margin-bottom: 22px; }
@@ -696,8 +697,8 @@ html, body {
   min-height: 150px;
 }
 .cv-cover-photo img {
-  max-width: 142px;
-  max-height: 192px;
+  max-width: 155px;
+  max-height: 205px;
   width: auto;
   height: auto;
   object-fit: cover;
@@ -714,14 +715,15 @@ html, body {
   font-size: 12px;
   padding: 5px 10px;
   margin: 14px 0 8px;
+  flex-shrink: 0;
 }
 .cv-kv {
   display: grid;
-  grid-template-columns: 148px 1fr;
+  grid-template-columns: 148px minmax(0, 1fr);
   gap: 2px 10px;
 }
-.cv-station { margin-bottom: 9px; }
-.cv-bullets { margin: 2px 0 0 166px; padding-left: 16px; }
+.cv-station { margin-bottom: 10px; }
+.cv-bullets { margin: 2px 0 0 158px; padding-left: 16px; }
 .cv-bullets li { margin-bottom: 1.5px; }
 .cv-komp { display: flex; flex-direction: column; gap: 2px; }
 
