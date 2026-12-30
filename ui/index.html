@@ -235,10 +235,27 @@
               </div>
             </div>
 
+            <div class="card">
+              <div class="card-head compact">
+                <h2>Per KI anpassen <span class="opt-tag">optional</span></h2>
+                <button type="button" id="btn-refine-undo" class="btn sm ghost hidden">↶ Rückgängig</button>
+              </div>
+              <p class="card-desc">Schreibe kurz, was geändert werden soll – die Vorschau aktualisiert sich sofort.</p>
+              <div class="input-row">
+                <input id="refine-instruction" class="input" type="text" placeholder="z.B. Berufstitel anpassen, Staplerausweis ergänzen…" />
+                <button type="button" id="btn-refine-apply" class="btn primary md">Anpassen</button>
+              </div>
+              <div id="refine-toast" class="result-toast hidden"></div>
+            </div>
+
             <div class="card studio-card">
               <div class="card-head compact">
                 <h2>Word-Dossier speichern</h2>
                 <span id="s2-filing-status" class="badge neutral">Bereit</span>
+              </div>
+              <div class="field" style="margin-bottom:10px;">
+                <label for="s2-docx-filename">Dateiname (pro Vakanz anpassbar)</label>
+                <input id="s2-docx-filename" class="input" type="text" placeholder="CV_Nachname_Vorname.docx" />
               </div>
               <p id="s2-filing-details" class="card-desc">
                 Legt den Kandidatenordner an, übernimmt die Originale und erstellt die Word-Datei.
@@ -293,6 +310,11 @@
             <span class="mini-check">✓ Scans gerade gerichtet</span>
             <span class="mini-check">✓ Metadaten bereinigt</span>
             <span class="mini-check">✓ Mail-tauglich</span>
+          </div>
+
+          <div class="field" style="margin-top:16px; max-width:460px;">
+            <label for="s3-pdf-filename">PDF-Dateiname (anpassbar)</label>
+            <input id="s3-pdf-filename" class="input" type="text" placeholder="Dossier_Nachname_Vorname.pdf" />
           </div>
 
           <div class="step3-cta">

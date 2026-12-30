@@ -173,6 +173,8 @@ def default_config() -> Dict[str, Any]:
                 "status_available": "01_Verfügbar",
                 "status_placed": "02_Im Einsatz",
                 "folder_pattern": "{NACHNAME} {VORNAME} - {BERUF}",
+                "docx_filename_pattern": "CV_{NACHNAME}_{VORNAME}.docx",
+                "pdf_filename_pattern": "Dossier_{NACHNAME}_{VORNAME}.pdf",
             },
             {
                 "id": "zuerich",
@@ -182,6 +184,8 @@ def default_config() -> Dict[str, Any]:
                 "status_available": "01_Verfügbar",
                 "status_placed": "02_Im Einsatz",
                 "folder_pattern": "{NACHNAME} {VORNAME} - {BERUF}",
+                "docx_filename_pattern": "{VORNAME}_{NACHNAME}_{BERUF}.docx",
+                "pdf_filename_pattern": "Dossier_{VORNAME}_{NACHNAME}_{BERUF}.pdf",
             },
         ],
     }
@@ -217,6 +221,26 @@ def load_config() -> Dict[str, Any]:
                 data["branches"] = cleaned_branches or defaults["branches"]
                 if data.get("active_branch_id") == "sargans_fl":
                     data["active_branch_id"] = "sargans"
+                save_config(data)
+            # Backfill per-branch filename patterns for Zurich / Sargans
+            changed_patterns = False
+            for b in data["branches"]:
+                bid = (b.get("id") or "").lower()
+                if not b.get("docx_filename_pattern"):
+                    b["docx_filename_pattern"] = (
+                        "{VORNAME}_{NACHNAME}_{BERUF}.docx"
+                        if bid == "zuerich"
+                        else "CV_{NACHNAME}_{VORNAME}.docx"
+                    )
+                    changed_patterns = True
+                if not b.get("pdf_filename_pattern"):
+                    b["pdf_filename_pattern"] = (
+                        "Dossier_{VORNAME}_{NACHNAME}_{BERUF}.pdf"
+                        if bid == "zuerich"
+                        else "Dossier_{NACHNAME}_{VORNAME}.pdf"
+                    )
+                    changed_patterns = True
+            if changed_patterns:
                 save_config(data)
         if data.get("region") not in ALLOWED_REGION_IDS:
             data["region"] = "eu"

@@ -65,6 +65,7 @@ class GhostwriterAPI:
         self._temp_dir = Path(tempfile.mkdtemp(prefix="nw_gw2_session_"))
         self._scanned_files: List[Dict[str, Any]] = []
         self._current_dossier: Optional[Dict[str, Any]] = None
+        self._dossier_history: List[Dict[str, Any]] = []
         self._current_photo: Dict[str, Any] = {"found": False, "path": None, "stage": "", "data_url": ""}
         self._use_photo: bool = True
         self._merge_candidates: List[Dict[str, Any]] = []
@@ -340,6 +341,7 @@ class GhostwriterAPI:
     def reset_session(self) -> Dict[str, Any]:
         self._scanned_files = []
         self._current_dossier = None
+        self._dossier_history = []
         self._current_photo = {"found": False, "path": None, "stage": "", "data_url": ""}
         self._use_photo = True
         self._merge_candidates = []
@@ -486,6 +488,7 @@ class GhostwriterAPI:
                 cfg,
             )
             self._current_dossier = dossier
+            self._dossier_history = []
 
             self._current_photo = extract_candidate_photo(self._scanned_files, self._temp_dir / "photo")
             self._use_photo = bool(self._current_photo.get("found"))
@@ -499,6 +502,7 @@ class GhostwriterAPI:
             exact = [m for m in self._merge_candidates if m.get("exact_match")]
             self._selected_merge_path = exact[0]["path"] if len(exact) == 1 else ""
 
+            suggested_docx, suggested_pdf = self._compute_suggested_filenames(branch, cfg, dossier)
             return {
                 "ok": True,
                 "dossier": dossier,
@@ -507,6 +511,8 @@ class GhostwriterAPI:
                 "merge_candidates": self._merge_candidates,
                 "selected_merge_path": self._selected_merge_path,
                 "template_info": tpl_info,
+                "suggested_docx_name": suggested_docx,
+                "suggested_pdf_name": suggested_pdf,
             }
         except Exception as exc:
             log.exception("run_analysis failed")
@@ -563,7 +569,74 @@ class GhostwriterAPI:
         self._selected_merge_path = path or ""
         return {"ok": True, "selected_merge_path": self._selected_merge_path}
 
-    def generate_folder_and_docx(self, latest_dossier: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _compute_suggested_filenames(self, branch: Dict[str, Any], cfg: Dict[str, Any], dossier: Dict[str, Any]):
+        from app.drive_manager import normalize_filename_part
+        import re as _re
+        pers = dossier.get("personalien") or {}
+        n_clean = normalize_filename_part(pers.get("nachname") or "Kandidat")
+        v_clean = normalize_filename_part(pers.get("vorname") or "")
+        b_clean = normalize_filename_part((dossier.get("berufstitel") or "Fachkraft")[:40])
+
+        docx_pat = (branch.get("docx_filename_pattern") or "CV_{NACHNAME}_{VORNAME}.docx").strip()
+        pdf_pat = (branch.get("pdf_filename_pattern") or cfg.get("pdf_filename_pattern") or "Dossier_{NACHNAME}_{VORNAME}.pdf").strip()
+
+        dx = docx_pat.replace("{NACHNAME}", n_clean).replace("{VORNAME}", v_clean).replace("{BERUF}", b_clean)
+        pf = pdf_pat.replace("{NACHNAME}", n_clean).replace("{VORNAME}", v_clean).replace("{BERUF}", b_clean)
+        dx = _re.sub(r'[\\/:*?"<>|]+', "_", dx).strip(" ._")
+        pf = _re.sub(r'[\\/:*?"<>|]+', "_", pf).strip(" ._")
+        if not dx.lower().endswith(".docx"):
+            dx += ".docx"
+        if not pf.lower().endswith(".pdf"):
+            pf += ".pdf"
+        return dx, pf
+
+    def refine_dossier(self, instruction: str, latest_dossier: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Adjust the current dossier using a short natural-language prompt via Gemini 4 (EU)."""
+        if latest_dossier:
+            self._current_dossier = latest_dossier
+        if not self._current_dossier:
+            return {"ok": False, "error": "Bitte zuerst die Analyse ausführen."}
+        from app.vertex_client import refine_dossier_with_ai
+        cfg = load_config()
+        branch = get_active_branch(cfg)
+        try:
+            prev = json.loads(json.dumps(self._current_dossier))
+            refined = refine_dossier_with_ai(self._current_dossier, instruction, cfg)
+            self._dossier_history.append(prev)
+            self._current_dossier = refined
+            dx, pf = self._compute_suggested_filenames(branch, cfg, refined)
+            return {
+                "ok": True,
+                "dossier": refined,
+                "can_undo": len(self._dossier_history) > 0,
+                "suggested_docx_name": dx,
+                "suggested_pdf_name": pf,
+            }
+        except Exception as exc:
+            log.exception("refine_dossier failed")
+            return {"ok": False, "error": str(exc)}
+
+    def undo_dossier_edit(self) -> Dict[str, Any]:
+        if not self._dossier_history:
+            return {"ok": False, "error": "Keine frühere Version vorhanden."}
+        prev = self._dossier_history.pop()
+        self._current_dossier = prev
+        cfg = load_config()
+        branch = get_active_branch(cfg)
+        dx, pf = self._compute_suggested_filenames(branch, cfg, prev)
+        return {
+            "ok": True,
+            "dossier": prev,
+            "can_undo": len(self._dossier_history) > 0,
+            "suggested_docx_name": dx,
+            "suggested_pdf_name": pf,
+        }
+
+    def generate_folder_and_docx(
+        self,
+        latest_dossier: Optional[Dict[str, Any]] = None,
+        custom_docx_filename: str = "",
+    ) -> Dict[str, Any]:
         if latest_dossier:
             self.update_dossier(latest_dossier)
         if not self._current_dossier:
@@ -592,6 +665,7 @@ class GhostwriterAPI:
                 berufstitel=beruf,
                 scanned_files=self._scanned_files,
                 merge_source_path=self._selected_merge_path or None,
+                custom_docx_filename=custom_docx_filename or "",
             )
             photo_path = self._current_photo.get("path") if (self._use_photo and self._current_photo.get("found")) else None
             build_info = build_dossier_docx(
@@ -599,12 +673,20 @@ class GhostwriterAPI:
                 output_path=filing["cv_path"],
                 dossier=self._current_dossier,
                 photo_path=photo_path,
+                advisor_info=get_crm_user_info(),
             )
             self._filing_result = filing
             self._original_docx_lines = _extract_docx_lines(filing["cv_path"])
 
+            _, suggested_pdf = self._compute_suggested_filenames(branch, cfg, self._current_dossier)
             pdf_items = self._build_pdf_candidate_list(filing["target_dir"], filing["cv_path"])
-            return {"ok": True, "filing": filing, "verification": build_info.get("verification"), "pdf_items": pdf_items}
+            return {
+                "ok": True,
+                "filing": filing,
+                "verification": build_info.get("verification"),
+                "pdf_items": pdf_items,
+                "suggested_pdf_name": suggested_pdf,
+            }
         except Exception as exc:
             log.exception("generate_folder_and_docx failed")
             return {"ok": False, "error": str(exc)}
@@ -691,24 +773,26 @@ class GhostwriterAPI:
         suggestions = analyze_word_edits(self._original_docx_lines, self._filing_result["cv_path"], cand_name)
         return {"ok": True, "pdf_items": items, "learning_suggestions": suggestions}
 
-    def finalize_and_build_pdf(self, ordered_paths: List[str]) -> Dict[str, Any]:
+    def finalize_and_build_pdf(
+        self,
+        ordered_paths: List[str],
+        custom_pdf_filename: str = "",
+    ) -> Dict[str, Any]:
         if not self._filing_result or not self._current_dossier:
             return {"ok": False, "error": "Noch kein Dossier erzeugt."}
 
-        from app.drive_manager import normalize_filename_part
+        import re as _re
         from app.learning import analyze_word_edits
         from app.pdf_builder import build_customer_pdf
 
         cfg = load_config()
-        pers = self._current_dossier.get("personalien") or {}
-        n_clean = normalize_filename_part(pers.get("nachname") or "Kandidat")
-        # Keep double first names consistent with CV_Mueller_Hans-Peter.docx
-        v_clean = normalize_filename_part(pers.get("vorname") or "")
-
-        pattern = cfg.get("pdf_filename_pattern") or "Dossier_{NACHNAME}_{VORNAME}.pdf"
-        pdf_name = pattern.replace("{NACHNAME}", n_clean).replace("{VORNAME}", v_clean)
-        if not pdf_name.lower().endswith(".pdf"):
-            pdf_name += ".pdf"
+        branch = get_active_branch(cfg)
+        raw_custom = (custom_pdf_filename or "").strip()
+        if raw_custom:
+            safe_stem = _re.sub(r'[\\/:*?"<>|]+', "_", Path(raw_custom).stem).strip(" ._")
+            pdf_name = f"{safe_stem or 'Dossier'}.pdf"
+        else:
+            _, pdf_name = self._compute_suggested_filenames(branch, cfg, self._current_dossier)
 
         out_pdf = str(Path(self._filing_result["target_dir"]) / pdf_name)
         cand_name = self._current_dossier.get("name_vollstaendig") or ""

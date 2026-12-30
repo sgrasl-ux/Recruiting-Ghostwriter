@@ -164,12 +164,19 @@ def build_dossier_docx(
     output_path: str,
     dossier: Dict[str, Any],
     photo_path: Optional[str] = None,
+    advisor_info: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     doc = docx.Document(template_path)
     default_pt = _get_default_font_pt(doc)
     has_list_bullet = any((s.name or "").lower() == "list bullet" for s in doc.styles)
 
     pers = dossier.get("personalien") or {}
+    adv = advisor_info or {}
+    adv_name = (adv.get("name") or "").strip() or "Personalberatung"
+    adv_role = (adv.get("role") or "").strip()
+    adv_branch = (adv.get("branch") or "").strip()
+    adv_func = (adv_role if adv_role else "neXt work AG") + (f" · Filiale {adv_branch}" if adv_branch and adv_branch.lower() not in adv_role.lower() else "")
+
     simple_map = {
         "{{NAME_VOLLSTAENDIG}}": dossier.get("name_vollstaendig") or "k.A.",
         "{{BERUFSTITEL}}": dossier.get("berufstitel") or "k.A.",
@@ -184,6 +191,8 @@ def build_dossier_docx(
         "{{NATIONALITAET}}": pers.get("nationalitaet") or "k.A.",
         "{{EINTRITT}}": pers.get("eintritt") or "nach Vereinbarung",
         "{{FUEHRERSCHEIN}}": pers.get("fuehrerschein") or "k.A.",
+        "{{BERATER_NAME}}": adv_name,
+        "{{BERATER_FUNKTION}}": adv_func,
     }
 
     personalien_keys = {
@@ -325,7 +334,10 @@ def build_dossier_docx(
                             _replace_para_text_preserve_format(p, txt.strip(), default_pt, force_arial=True)
 
     if beruf_para_for_break is not None:
-        _add_page_break_after(beruf_para_for_break)
+        nxt = beruf_para_for_break._p.getnext()
+        already_breaks = nxt is not None and 'w:type="page"' in (nxt.xml or "")
+        if not already_breaks:
+            _add_page_break_after(beruf_para_for_break)
 
     props = doc.core_properties
     props.author = "neXt work AG"

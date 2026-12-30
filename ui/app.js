@@ -560,11 +560,11 @@
     const isZurich = branchName.toLowerCase().includes("zürich") || branchName.toLowerCase().includes("zuerich");
 
     const footerLeft = isZurich
-      ? ["Temporär- und Dauerstellen", "Zürich"]
-      : ["Temporär- und Dauerstellen", "Bahnhofpark 1 · 7320 Sargans"];
+      ? ["Temporär- und Dauerstellen", "Schweizergasse 20 • 8001 Zürich"]
+      : ["Temporär- und Dauerstellen", "Bahnhofpark 1 • 7320 Sargans"];
     const footerRight = isZurich
-      ? ["www.nextwork.ch", "zuerich@nextwork.ch"]
-      : ["Telefon 081 720 01 40 · Fax 081 720 01 40", "www.nextwork.ch · sargans@nextwork.ch"];
+      ? ["Telefon 044 216 99 88", "www.nextwork.ch • info@nextwork.ch"]
+      : ["Telefon 081 720 01 40 • Fax 081 720 01 40", "www.nextwork.ch • sargans@nextwork.ch"];
 
     const makeFooter = () => {
       const f = document.createElement("div");
@@ -659,6 +659,18 @@
     }
     p1.appendChild(photoSlot);
 
+    const phSet = new Set(S.templateInfo.placeholders || []);
+    if (isZurich || phSet.has("{{BERATER_NAME}}")) {
+      const fuer = document.createElement("div");
+      fuer.className = "cv-cover-fuer";
+      fuer.textContent = "FÜR DIE ANSTELLUNG";
+      const als = document.createElement("div");
+      als.className = "cv-cover-als";
+      als.textContent = "ALS";
+      p1.appendChild(fuer);
+      p1.appendChild(als);
+    }
+
     const coverJob = document.createElement("div");
     coverJob.className = "cv-cover-job";
     coverJob.textContent = d.berufstitel || "k.A.";
@@ -682,16 +694,19 @@
     // Personalien
     addBar("Personalien");
     const pers = d.personalien || {};
-    const phSet = new Set(S.templateInfo.placeholders || []);
     const kv = document.createElement("div");
     kv.className = "cv-kv";
     const fields = [
       ["Name", pers.nachname],
       ["Vorname", pers.vorname],
       ["Geburtsdatum", pers.geburtsdatum],
-      ["Wohnort", pers.wohnort],
     ];
-    if (phSet.has("{{STRASSE}}")) fields.push(["Strasse", pers.strasse]);
+    if (phSet.has("{{STRASSE}}")) {
+      fields.push(["Adresse", pers.strasse || "k.A."]);
+      fields.push(["", pers.wohnort || "k.A."]);
+    } else {
+      fields.push(["Wohnort", pers.wohnort]);
+    }
     if (phSet.has("{{TELEFON}}")) fields.push(["Telefon", pers.telefon]);
     if (phSet.has("{{EMAIL}}")) fields.push(["E-Mail", pers.email]);
     fields.push(
@@ -803,6 +818,35 @@
         kompWrap.appendChild(div);
       });
       p2.appendChild(kompWrap);
+    }
+
+    // Referenz (Zurich template or templates containing {{BERATER_NAME}})
+    if (phSet.has("{{BERATER_NAME}}") || phSet.has("{{BERATER_FUNKTION}}")) {
+      const crmUser = (S.boot && S.boot.secrets && S.boot.secrets.crm_user) || {};
+      addBar("Referenz");
+      const rt1 = document.createElement("p");
+      rt1.className = "cv-ref-text";
+      rt1.textContent = "neXt work AG kann bei früheren Arbeitgebern Referenzen einholen. Gegenstand dieser Gespräche werden u.a. die Berufserfahrung, Arbeitsleistung, Arbeitsqualität und das Verhalten am Arbeitsplatz sein.";
+      const rt2 = document.createElement("p");
+      rt2.className = "cv-ref-text";
+      rt2.textContent = "Die Einzelheiten dieser Referenzauskünfte werden wir Ihnen gern telefonisch übermitteln.";
+      const sig = document.createElement("div");
+      sig.className = "cv-ref-sig";
+      const sOrg = document.createElement("strong");
+      sOrg.textContent = "neXt work AG";
+      const sName = document.createElement("div");
+      sName.style.marginTop = "10px";
+      sName.textContent = crmUser.name || "Personalberatung";
+      const sRole = document.createElement("div");
+      const rTxt = crmUser.role || "neXt work AG";
+      const bTxt = crmUser.branch ? ` · Filiale ${crmUser.branch}` : "";
+      sRole.textContent = rTxt + (crmUser.branch && !rTxt.toLowerCase().includes(crmUser.branch.toLowerCase()) ? bTxt : "");
+      sig.appendChild(sOrg);
+      sig.appendChild(sName);
+      sig.appendChild(sRole);
+      p2.appendChild(rt1);
+      p2.appendChild(rt2);
+      p2.appendChild(sig);
     }
 
     p2.appendChild(makeFooter());
@@ -1475,6 +1519,11 @@
       S.step2Mode = "preview";
       S.maxVisitedStep = 1;
       $("#interview-notes").value = "";
+      $("#s2-docx-filename").value = "";
+      $("#s3-pdf-filename").value = "";
+      $("#refine-instruction").value = "";
+      $("#refine-toast").classList.add("hidden");
+      $("#btn-refine-undo").classList.add("hidden");
       $("#s3-result-toast").classList.add("hidden");
       $("#btn-open-word").classList.add("hidden");
       $("#btn-open-folder-s2").classList.add("hidden");
@@ -1520,6 +1569,10 @@
         S.mergeCandidates = res.merge_candidates || [];
         S.selectedMergePath = res.selected_merge_path || "";
         S.templateInfo = res.template_info || S.templateInfo;
+        if (res.suggested_docx_name) $("#s2-docx-filename").value = res.suggested_docx_name;
+        if (res.suggested_pdf_name) $("#s3-pdf-filename").value = res.suggested_pdf_name;
+        $("#btn-refine-undo").classList.add("hidden");
+        $("#refine-toast").classList.add("hidden");
         setStep2Mode("preview");
         renderStep2();
         goStep(2);
@@ -1538,14 +1591,62 @@
       if (res.ok) { S.photo = res.photo; S.usePhoto = true; renderStep2(); }
     };
 
+    // KI-Anpassung (Mini-Chat in Schritt 2)
+    const applyRefine = async () => {
+      const inp = $("#refine-instruction");
+      const toast = $("#refine-toast");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      toast.classList.add("hidden");
+      showLoading("Passe Dossier mit Gemini 4 an…");
+      try {
+        const res = await api().refine_dossier(txt, S.dossier);
+        if (!res.ok) {
+          toast.textContent = "Fehler: " + (res.error || "Anpassung fehlgeschlagen.");
+          toast.className = "result-toast error";
+          return;
+        }
+        S.dossier = res.dossier;
+        inp.value = "";
+        if (res.suggested_docx_name) $("#s2-docx-filename").value = res.suggested_docx_name;
+        if (res.suggested_pdf_name) $("#s3-pdf-filename").value = res.suggested_pdf_name;
+        $("#btn-refine-undo").classList.toggle("hidden", !res.can_undo);
+        renderStep2();
+        toast.textContent = "✓ Dossier aktualisiert.";
+        toast.className = "result-toast";
+        setFooterStatus("Dossier per KI angepasst.");
+      } finally { hideLoading(); }
+    };
+    $("#btn-refine-apply").onclick = applyRefine;
+    $("#refine-instruction").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); applyRefine(); }
+    });
+    $("#btn-refine-undo").onclick = async () => {
+      const res = await api().undo_dossier_edit();
+      if (res.ok) {
+        S.dossier = res.dossier;
+        if (res.suggested_docx_name) $("#s2-docx-filename").value = res.suggested_docx_name;
+        if (res.suggested_pdf_name) $("#s3-pdf-filename").value = res.suggested_pdf_name;
+        $("#btn-refine-undo").classList.toggle("hidden", !res.can_undo);
+        renderStep2();
+        $("#refine-toast").textContent = "↶ Vorherige Version wiederhergestellt.";
+        $("#refine-toast").className = "result-toast";
+      }
+    };
+
     $("#btn-create-docx").onclick = async () => {
       showAlert("");
       showLoading("Speichere Ordner & erstelle Word-Dossier…");
       try {
-        const res = await api().generate_folder_and_docx(S.dossier);
+        const customDocx = $("#s2-docx-filename").value.trim();
+        const res = await api().generate_folder_and_docx(S.dossier, customDocx);
         if (!res.ok) { showAlert(res.error || "Erstellung fehlgeschlagen."); return; }
         S.filing = res.filing;
         S.pdfItems = res.pdf_items || [];
+        if (res.suggested_pdf_name && !$("#s3-pdf-filename").value.trim()) {
+          $("#s3-pdf-filename").value = res.suggested_pdf_name;
+        }
+        if (res.filing.cv_filename) $("#s2-docx-filename").value = res.filing.cv_filename;
         const skippedMsg = (res.filing.skipped_old_dossiers && res.filing.skipped_old_dossiers.length)
           ? ` (${res.filing.skipped_old_dossiers.length} alte Versand-PDFs übersprungen)` : "";
         $("#s2-filing-status").textContent = "✓ Gespeichert";
@@ -1593,7 +1694,8 @@
       if (!chosen.length) { showAlert("Bitte mindestens ein Dokument anhaken."); return; }
       showLoading("Erstelle fertiges Kunden-PDF…");
       try {
-        const res = await api().finalize_and_build_pdf(chosen);
+        const customPdf = $("#s3-pdf-filename").value.trim();
+        const res = await api().finalize_and_build_pdf(chosen, customPdf);
         const toast = $("#s3-result-toast");
         if (!res.ok) {
           toast.textContent = "Fehler: " + (res.error || "PDF konnte nicht erstellt werden.");

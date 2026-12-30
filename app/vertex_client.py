@@ -599,6 +599,46 @@ def extract_dossier_with_ai(
     return sanitize_dossier_json(parsed, cfg, extra_hints=trunc_warnings)
 
 
+def refine_dossier_with_ai(
+    current_dossier: Dict[str, Any],
+    instruction: str,
+    cfg: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Apply a consultant's natural-language adjustment to the current dossier JSON via Gemini 4 (EU)."""
+    region = validate_eu_region(cfg)
+    instr = (instruction or "").strip()
+    if not instr:
+        raise ValueError("Bitte gib eine kurze Anweisung zur Anpassung ein.")
+
+    global_rules = load_global_rules(cfg)
+    personal_rules = load_personal_rules()
+    banned_list = ", ".join(global_rules.get("banned_words", []) + personal_rules.get("banned_words", []))
+
+    current_json = json.dumps(current_dossier, ensure_ascii=False, indent=2)
+    prompt = f"""Du bist der Recruiting Ghostwriter der neXt work AG (Schweiz).
+Überarbeite das bestehende Kandidaten-Dossier-JSON exakt nach folgender Berater-Anweisung.
+
+## REGELN:
+- Behalte alle unveränderten Fakten exakt bei. Erfinde nichts hinzu.
+- Schweizer Rechtschreibung: IMMER ss statt ß.
+- Keine Werbefloskeln/verbotene Adjektive: {banned_list}
+- Gib ausschliesslich valides JSON in exakt demselben Schema zurück.
+- Keine internen Warnungen in Kundenfelder (nur in berater_check).
+
+## AKTUELLES DOSSIER (JSON):
+{current_json}
+
+## ANWEISUNG DES BERATERS:
+{instr}
+
+## ANTWORT:
+Ausschliesslich das aktualisierte valide JSON.
+"""
+    raw = _call_vertex(prompt, cfg, region=region, max_output_tokens=8192, timeout_s=120, retries=1)
+    parsed = _parse_json_response(raw)
+    return sanitize_dossier_json(parsed, cfg)
+
+
 def test_ai_connection(cfg: Dict[str, Any]) -> Dict[str, Any]:
     region = validate_eu_region(cfg)
     model = (cfg.get("vertex_model") or "gemini-4-hydrogen").strip()

@@ -126,6 +126,7 @@ def prepare_candidate_folder_and_merge(
     berufstitel: str,
     scanned_files: List[Dict[str, Any]],
     merge_source_path: Optional[str] = None,
+    custom_docx_filename: str = "",
 ) -> Dict[str, Any]:
     base = Path(branch["base_path"])
     current_year = str(datetime.date.today().year)
@@ -213,7 +214,21 @@ def prepare_candidate_folder_and_merge(
         existing_hashes[h] = dest_path.name
         filed_new.append({"original": src_path.name, "saved_as": dest_path.name, "path": str(dest_path)})
 
-    cv_filename = f"CV_{n_clean}_{v_clean}.docx"
+    b_clean = normalize_filename_part((berufstitel or "Fachkraft")[:40])
+    raw_custom = (custom_docx_filename or "").strip()
+    if raw_custom:
+        safe_stem = re.sub(r'[\\/:*?"<>|]+', "_", Path(raw_custom).stem).strip(" ._")
+        cv_filename = f"{safe_stem or f'CV_{n_clean}_{v_clean}'}.docx"
+    else:
+        pattern = (branch.get("docx_filename_pattern") or "CV_{NACHNAME}_{VORNAME}.docx").strip()
+        cv_filename = (
+            pattern.replace("{NACHNAME}", n_clean)
+            .replace("{VORNAME}", v_clean)
+            .replace("{BERUF}", b_clean)
+        )
+        cv_filename = re.sub(r'[\\/:*?"<>|]+', "_", cv_filename)
+        if not cv_filename.lower().endswith(".docx"):
+            cv_filename += ".docx"
     cv_path = target_dir / cv_filename
 
     return {
