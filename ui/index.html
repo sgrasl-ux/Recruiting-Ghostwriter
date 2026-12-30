@@ -225,30 +225,22 @@
           </div>
 
           <aside class="col-stack">
-            <div class="card">
-              <div class="card-head">
-                <h2>Hinweise für dich</h2>
-                <span id="s2-check-badge" class="badge warn">Prüfen</span>
-              </div>
-              <div id="s2-analysis-body" class="analysis-body">
-                <div class="empty-soft">Erscheint nach der Auswertung.</div>
-              </div>
-            </div>
-
-            <div class="card">
+            <div class="card studio-card refine-card">
               <div class="card-head compact">
                 <h2>Per KI anpassen <span class="opt-tag">optional</span></h2>
                 <button type="button" id="btn-refine-undo" class="btn sm ghost hidden">↶ Rückgängig</button>
               </div>
-              <p class="card-desc">Schreibe kurz, was geändert werden soll – die Vorschau aktualisiert sich sofort.</p>
-              <div class="input-row">
-                <input id="refine-instruction" class="input" type="text" placeholder="z.B. Berufstitel anpassen, Staplerausweis ergänzen…" />
+              <p class="card-desc">Schreib einfach rein, was geändert werden soll – Enter sendet sofort ab.</p>
+              <textarea id="refine-instruction" class="textarea refine-textarea" rows="3"
+                placeholder="z.B. Berufstitel auf «Anlagenführer – Schichtleitung» ändern, Staplerausweis ergänzen oder eine Station kürzen…"></textarea>
+              <div class="refine-actions">
+                <span class="muted-sm">Shift+Enter = neue Zeile</span>
                 <button type="button" id="btn-refine-apply" class="btn primary md">Anpassen</button>
               </div>
               <div id="refine-toast" class="result-toast hidden"></div>
             </div>
 
-            <div class="card studio-card">
+            <div class="card">
               <div class="card-head compact">
                 <h2>Word-Dossier speichern</h2>
                 <span id="s2-filing-status" class="badge neutral">Bereit</span>
@@ -270,6 +262,16 @@
                   <span>Weiter zum PDF</span>
                   <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                 </button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Hinweise für dich</h2>
+                <span id="s2-check-badge" class="badge warn">Prüfen</span>
+              </div>
+              <div id="s2-analysis-body" class="analysis-body">
+                <div class="empty-soft">Erscheint nach der Auswertung.</div>
               </div>
             </div>
           </aside>

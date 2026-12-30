@@ -807,15 +807,15 @@
       p2.appendChild(skv);
     }
 
-    // Kompetenzen
+    // Kompetenzen (Bulletpoints for both Sargans & Zurich)
     if ((d.kompetenzen || []).length) {
       addBar("Kompetenzen");
-      const kompWrap = document.createElement("div");
+      const kompWrap = document.createElement("ul");
       kompWrap.className = "cv-komp";
       d.kompetenzen.forEach((k) => {
-        const div = document.createElement("div");
-        div.textContent = k;
-        kompWrap.appendChild(div);
+        const li = document.createElement("li");
+        li.textContent = k;
+        kompWrap.appendChild(li);
       });
       p2.appendChild(kompWrap);
     }
@@ -1619,7 +1619,7 @@
     };
     $("#btn-refine-apply").onclick = applyRefine;
     $("#refine-instruction").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); applyRefine(); }
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); applyRefine(); }
     });
     $("#btn-refine-undo").onclick = async () => {
       const res = await api().undo_dossier_edit();

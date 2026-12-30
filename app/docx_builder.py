@@ -285,11 +285,20 @@ def build_dossier_docx(
             continue
 
         if "{{KOMPETENZEN}}" in txt:
-            for komp in dossier.get("kompetenzen") or []:
+            komp_items = [k.strip() for k in (dossier.get("kompetenzen") or []) if k and k.strip()]
+            for idx_k, komp in enumerate(komp_items):
                 np = _insert_para_before(p)
+                if has_list_bullet:
+                    np.style = doc.styles["List Bullet"]
+                np.paragraph_format.left_indent = Twips(454)
+                np.paragraph_format.first_line_indent = Twips(-227)
                 np.paragraph_format.space_before = Pt(0)
-                np.paragraph_format.space_after = Pt(2)
-                r1 = np.add_run(komp)
+                np.paragraph_format.space_after = Pt(6 if idx_k == len(komp_items) - 1 else 2)
+                prefix = "" if has_list_bullet else "•\t"
+                if not has_list_bullet:
+                    np.paragraph_format.tab_stops.clear_all()
+                    np.paragraph_format.tab_stops.add_tab_stop(Twips(454))
+                r1 = np.add_run(prefix + komp)
                 _apply_arial(r1, default_pt, bold=False)
             _remove_para(p)
             continue

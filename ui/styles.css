@@ -729,7 +729,18 @@ html, body {
 .cv-station { margin-bottom: 10px; }
 .cv-bullets { margin: 2px 0 0 158px; padding-left: 16px; }
 .cv-bullets li { margin-bottom: 1.5px; }
-.cv-komp { display: flex; flex-direction: column; gap: 2px; }
+.cv-komp { margin: 2px 0 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.cv-komp li { margin-bottom: 1.5px; }
+
+.refine-card { padding: 20px 22px; }
+.refine-textarea { min-height: 82px; font-size: 13.5px; }
+.refine-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
 
 .cv-footer {
   margin-top: auto;
