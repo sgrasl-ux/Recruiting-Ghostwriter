@@ -361,8 +361,8 @@
         </button>
 
         <button type="button" class="subtab" data-subtab="learning">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          <span>Regeln &amp; Updates</span>
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Profil &amp; Stil</span>
         </button>
 
         <div class="settings-nav-foot">
@@ -479,17 +479,16 @@
           </div>
 
           <div class="s-group">
-            <div class="s-section-head">
-              <div>
-                <div class="s-label">Gemini-4-Modell</div>
-                <div class="muted-sm">Aktiv: <strong id="cfg-active-model-label">Gemini 4 Hydrogen</strong></div>
-              </div>
-              <div class="head-badges">
-                <span id="cfg-model-probe-badge" class="badge neutral">Ungeprüft</span>
-                <button type="button" id="btn-probe-models" class="btn sm secondary">Live prüfen</button>
-              </div>
+            <div class="s-section-head" style="margin-bottom:8px;">
+              <label class="s-label" for="cfg-model-select">KI-Modell (nur Gemini 4)</label>
+              <span id="cfg-model-probe-badge" class="badge neutral">Ungeprüft</span>
             </div>
-            <div id="cfg-model-grid" class="model-grid"></div>
+            <div class="input-row">
+              <select id="cfg-model-select" class="input"></select>
+              <button type="button" id="btn-probe-models" class="btn sm secondary">Live prüfen</button>
+            </div>
+            <div id="cfg-model-detail" class="field-hint" style="margin-top:6px;"></div>
+            <span id="cfg-active-model-label" class="hidden">Gemini 4 Hydrogen</span>
           </div>
 
           <div id="cfg-key-toast" class="result-toast hidden"></div>
@@ -519,28 +518,33 @@
           </div>
         </div>
 
-        <!-- TAB 3: REGELN & UPDATES -->
+        <!-- TAB 3: PROFIL & STIL -->
         <div class="subpanel" data-subpanel="learning">
           <div class="sp-head">
             <div>
-              <h2>Regeln &amp; Updates</h2>
-              <p>Eigener Stil bleibt lokal – Firmenregeln werden geteilt.</p>
+              <h2>Profil &amp; Schreibstil</h2>
+              <p>Dein Berater-Profil, persönlicher Stil und alle aktiven Firmenregeln auf einen Blick.</p>
             </div>
             <span id="cfg-admin-badge" class="badge neutral">Lesen</span>
           </div>
 
           <div class="s-group">
-            <div class="s-label" style="margin-bottom:8px;">Mein Schreibstil <span class="opt-tag">lokal</span></div>
+            <div class="s-label" style="margin-bottom:8px;">Mein Berater-Profil</div>
+            <div id="cfg-advisor-profile" class="profile-summary"></div>
+          </div>
+
+          <div class="s-group">
+            <div class="s-label" style="margin-bottom:8px;">Mein persönlicher Schreibstil <span class="opt-tag">lokal</span></div>
             <div class="input-row" style="margin-bottom:10px;">
-              <input id="new-personal-style" class="input" type="text" placeholder="z.B. Stichpunkte kurz halten (max. 5 Wörter)…" />
+              <input id="new-personal-style" class="input" type="text" placeholder="z.B. Stichpunkte immer kurz (max. 5 Wörter)…" />
               <button type="button" id="btn-add-personal-style" class="btn primary md">Merken</button>
             </div>
             <div id="cfg-personal-rules"></div>
           </div>
 
           <div class="s-group">
-            <div class="s-label" style="margin-bottom:4px;">Team-Regeln &amp; Updates</div>
-            <div id="cfg-global-rules" class="muted-sm"></div>
+            <div class="s-label" style="margin-bottom:6px;">Aktive Firmenregeln (Übersicht)</div>
+            <div id="cfg-global-rules"></div>
             <div id="cfg-proposals-section" style="margin-top:10px;"></div>
 
             <details class="adv-details" style="margin-top:12px;">

@@ -1182,61 +1182,49 @@
   }
 
   function renderModelGrid() {
-    const grid = $("#cfg-model-grid");
-    grid.textContent = "";
+    const sel = $("#cfg-model-select");
+    const detail = $("#cfg-model-detail");
+    if (!sel) return;
+    sel.textContent = "";
     const catalog = S.boot.model_catalog || [];
-    const activeObj = catalog.find((x) => x.id === S.selectedModel);
-    $("#cfg-active-model-label").textContent = activeObj ? activeObj.name : S.selectedModel;
 
     catalog.forEach((m) => {
       const probe = S.modelProbeMap[m.id];
-      const card = document.createElement("div");
-      card.className = "model-card" + (S.selectedModel === m.id ? " selected" : "");
-      card.onclick = () => {
-        S.selectedModel = m.id;
-        renderModelGrid();
-      };
-
-      const head = document.createElement("div");
-      head.className = "model-card-head";
-      const name = document.createElement("div");
-      name.className = "model-name";
-      name.textContent = (S.selectedModel === m.id ? "● " : "") + m.name;
-
-      const statusBadge = document.createElement("span");
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      let suffix = m.best_for ? ` — ${m.best_for}` : "";
       if (probe) {
-        if (probe.status === "available") {
-          statusBadge.className = "badge ok";
-          statusBadge.textContent = `✓ ${probe.latency_ms} ms`;
-        } else if (probe.status === "unavailable") {
-          statusBadge.className = "badge danger";
-          statusBadge.textContent = "Nicht aktiv";
-        } else {
-          statusBadge.className = "badge warn";
-          statusBadge.textContent = "Prüfen";
-        }
-      } else {
-        statusBadge.className = m.recommended ? "badge info" : "badge neutral";
-        statusBadge.textContent = m.recommended ? "Empfohlen" : m.speed;
+        if (probe.status === "available") suffix = ` — ✓ Aktiv${probe.latency_ms ? " (" + probe.latency_ms + " ms)" : ""}`;
+        else if (probe.status === "unavailable") suffix = " — Nicht freigeschaltet";
       }
-
-      head.appendChild(name);
-      head.appendChild(statusBadge);
-
-      const summary = document.createElement("div");
-      summary.className = "model-summary";
-      summary.textContent = m.best_for || m.summary;
-
-      card.appendChild(head);
-      card.appendChild(summary);
-      if (probe && probe.status !== "available" && probe.detail) {
-        const det = document.createElement("div");
-        det.className = "model-probe-note";
-        det.textContent = probe.detail;
-        card.appendChild(det);
-      }
-      grid.appendChild(card);
+      opt.textContent = m.name + suffix;
+      if (S.selectedModel === m.id) opt.selected = true;
+      sel.appendChild(opt);
     });
+
+    sel.onchange = () => {
+      S.selectedModel = sel.value;
+      updateModelDetail();
+    };
+    updateModelDetail();
+
+    function updateModelDetail() {
+      const activeObj = catalog.find((x) => x.id === S.selectedModel);
+      $("#cfg-active-model-label").textContent = activeObj ? activeObj.name : S.selectedModel;
+      const probe = S.modelProbeMap[S.selectedModel];
+      if (probe && probe.status === "available") {
+        detail.textContent = `✓ ${activeObj ? activeObj.name : S.selectedModel} ist erreichbar (${activeObj ? activeObj.speed + " · " + activeObj.cost : ""}).`;
+        detail.style.color = "var(--ok)";
+      } else if (probe && probe.detail) {
+        detail.textContent = probe.detail;
+        detail.style.color = "var(--warn)";
+      } else if (activeObj) {
+        detail.textContent = `${activeObj.best_for} · Tempo: ${activeObj.speed} · Kosten: ${activeObj.cost}`;
+        detail.style.color = "var(--muted)";
+      } else {
+        detail.textContent = "";
+      }
+    }
   }
 
   function renderBranchCards() {
@@ -1362,6 +1350,40 @@
   }
 
   function renderLearningSettings() {
+    // 1. Advisor Profile Card
+    const profWrap = $("#cfg-advisor-profile");
+    if (profWrap) {
+      profWrap.textContent = "";
+      const u = (S.boot.secrets && S.boot.secrets.crm_user) || {};
+      const activeBranch = (S.boot.active_branch && S.boot.active_branch.name) || "Sargans";
+      const fullName = u.name || "Nicht über CRM angemeldet";
+      const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "NW";
+
+      const av = document.createElement("div");
+      av.className = "profile-avatar";
+      av.textContent = initials;
+
+      const info = document.createElement("div");
+      const nm = document.createElement("div");
+      nm.className = "profile-name";
+      nm.textContent = fullName;
+      const meta = document.createElement("div");
+      meta.className = "profile-meta";
+      meta.textContent = [u.email, u.role, u.branch || activeBranch].filter(Boolean).join(" · ") || "Lokale Nutzung";
+      const note = document.createElement("div");
+      note.className = "profile-note";
+      note.textContent = u.name
+        ? "✓ Wird automatisch im Referenz-Block der Dossiers eingesetzt"
+        : "Melde dich per neXt CRM an, um dein Profil automatisch zu übernehmen.";
+      info.appendChild(nm);
+      info.appendChild(meta);
+      info.appendChild(note);
+
+      profWrap.appendChild(av);
+      profWrap.appendChild(info);
+    }
+
+    // 2. Personal Style Rules
     const pWrap = $("#cfg-personal-rules");
     pWrap.textContent = "";
     const pr = S.boot.personal_rules || { style_rules: [], replacements: [], banned_words: [] };
@@ -1382,7 +1404,7 @@
     if (pCount === 0) {
       const emp = document.createElement("div");
       emp.className = "muted-sm";
-      emp.textContent = "Noch keine eigenen Regeln angelegt.";
+      emp.textContent = "Noch keine eigenen Regeln – füge oben deinen bevorzugten Schreibstil hinzu.";
       pWrap.appendChild(emp);
     }
 
@@ -1390,11 +1412,50 @@
     adminBadge.textContent = S.boot.can_admin ? "Admin" : "Lesen";
     adminBadge.className = "badge " + (S.boot.can_admin ? "ok" : "neutral");
 
+    // 3. Global Rules Readable Overview
     const gWrap = $("#cfg-global-rules");
     gWrap.textContent = "";
     const gr = S.boot.global_rules || {};
-    gWrap.textContent =
-      `${(gr.style_rules || []).length} Firmenregeln · ${(gr.banned_words || []).length} gesperrte Floskeln · ${(gr.replacements || []).length} Begriffsnormen aktiv.`;
+    const styleRules = gr.style_rules || [];
+    const bannedWords = gr.banned_words || [];
+    const replacements = gr.replacements || [];
+
+    if (styleRules.length) {
+      const ul = document.createElement("ul");
+      ul.className = "rules-overview-list";
+      styleRules.forEach((r) => {
+        const li = document.createElement("li");
+        li.textContent = r;
+        ul.appendChild(li);
+      });
+      gWrap.appendChild(ul);
+    }
+
+    if (bannedWords.length) {
+      const det = document.createElement("details");
+      det.className = "adv-details";
+      const sum = document.createElement("summary");
+      sum.textContent = `${bannedWords.length} gesperrte Werbefloskeln anzeigen`;
+      const cloud = document.createElement("div");
+      cloud.className = "chip-cloud";
+      bannedWords.forEach((w) => {
+        const sp = document.createElement("span");
+        sp.className = "word-chip";
+        sp.textContent = w;
+        cloud.appendChild(sp);
+      });
+      det.appendChild(sum);
+      det.appendChild(cloud);
+      gWrap.appendChild(det);
+    }
+
+    if (replacements.length) {
+      const rDiv = document.createElement("div");
+      rDiv.className = "muted-sm";
+      rDiv.style.marginTop = "6px";
+      rDiv.textContent = `${replacements.length} Begriffsnorm(en) aktiv.`;
+      gWrap.appendChild(rDiv);
+    }
 
     const propSec = $("#cfg-proposals-section");
     propSec.textContent = "";
