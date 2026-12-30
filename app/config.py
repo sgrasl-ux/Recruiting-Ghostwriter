@@ -14,6 +14,8 @@ except Exception:
 from app import APP_VERSION
 
 KEYRING_SERVICE = "neXtWork.RecruitingGhostwriter"
+DEFAULT_CRM_BASE_URL = "https://crm.nextwork.ch"
+DEFAULT_IAP_CLIENT_ID = "624391876858-r3s0gbleiivu0r79hv8f5tlk7o7kqjsr.apps.googleusercontent.com"
 
 # Hard Datenschutz-Lock: ausschliesslich Vertex AI Europe West / EU (CH/EEA)
 ALLOWED_REGIONS: List[Dict[str, str]] = [
@@ -156,7 +158,8 @@ def default_config() -> Dict[str, Any]:
         "vertex_project": "next-crm-517706",
         "vertex_model": "gemini-4-hydrogen",
         "vertex_auth_mode": "crm_proxy",  # "crm_proxy" (Standard) | "api_key" | "service_account"
-        "crm_base_url": "",
+        "crm_base_url": DEFAULT_CRM_BASE_URL,
+        "iap_oauth_client_id": DEFAULT_IAP_CLIENT_ID,
         "shared_root": shared_tools,
         "pdf_filename_pattern": "Dossier_{NACHNAME}_{VORNAME}.pdf",
         "max_chars_per_doc": 45000,
@@ -439,17 +442,33 @@ def check_for_updates(cfg: Dict[str, Any]) -> Dict[str, Any]:
     if crm_base:
         try:
             import requests
-            resp = requests.get(f"{crm_base}/api/ghostwriter/version", timeout=3)
-            if resp.status_code == 200:
-                data = resp.json()
-                lv = str(data.get("latest_version") or data.get("version") or APP_VERSION)
-                info["latest_version"] = lv
-                info["notes"] = str(data.get("notes") or "")
-                info["download_url"] = str(data.get("download_url") or "")
-                info["source"] = "crm"
-                if lv != APP_VERSION:
-                    info["update_available"] = True
-                return info
+            from app.crm_auth import build_crm_headers, is_loopback_url
+
+            headers = build_crm_headers(
+                crm_base,
+                cfg,
+                include_auth=False,
+                include_content_type=False,
+                require_iap=False,
+            )
+            # If production IAP-protected CRM and we have no IAP token yet, skip network call silently
+            if is_loopback_url(crm_base) or "Proxy-Authorization" in headers:
+                resp = requests.get(
+                    f"{crm_base}/api/ghostwriter/version",
+                    headers=headers,
+                    timeout=4,
+                    allow_redirects=False,
+                )
+                if resp.status_code == 200 and "json" in (resp.headers.get("Content-Type") or "").lower():
+                    data = resp.json()
+                    lv = str(data.get("latest_version") or data.get("version") or APP_VERSION)
+                    info["latest_version"] = lv
+                    info["notes"] = str(data.get("notes") or "")
+                    info["download_url"] = str(data.get("download_url") or "")
+                    info["source"] = "crm"
+                    if lv != APP_VERSION:
+                        info["update_available"] = True
+                    return info
         except Exception:
             pass
 

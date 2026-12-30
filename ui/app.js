@@ -912,17 +912,25 @@
     });
 
     syncAuthModeUI(cfg.vertex_auth_mode || "crm_proxy");
-    $("#cfg-crm-url").value = cfg.crm_base_url || "";
+    $("#cfg-crm-url").value = cfg.crm_base_url || "https://crm.nextwork.ch";
+    $("#cfg-iap-client-id").value = cfg.iap_oauth_client_id || "";
+    $("#cfg-iap-secret").value = "";
+    $("#cfg-iap-secret-adv").value = "";
     $("#cfg-vertex-project").value = cfg.vertex_project || "";
     $("#cfg-pdf-pattern").value = cfg.pdf_filename_pattern || "Dossier_{NACHNAME}_{VORNAME}.pdf";
     $("#cfg-vertex-key").value = "";
+
+    // Show inline IAP secret prompt only if not yet stored (and not loopback dev URL)
+    const isLoopback = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test($("#cfg-crm-url").value.trim());
+    $("#crm-iap-secret-prompt").classList.toggle("hidden", !!sec.has_iap_client_secret || isLoopback);
 
     const crmUser = sec.crm_user || {};
     $("#crm-logged-out-view").classList.toggle("hidden", !!sec.has_crm_token);
     $("#crm-logged-in-view").classList.toggle("hidden", !sec.has_crm_token);
     if (sec.has_crm_token) {
       $("#crm-user-name").textContent = crmUser.name || crmUser.email || "Mit neXt CRM verbunden";
-      const subParts = [crmUser.email, crmUser.branch, cfg.crm_base_url].filter(Boolean);
+      const iapTag = sec.has_iap_session ? "Google IAP aktiv" : (isLoopback ? "Lokal (ohne IAP)" : "IAP prüfen");
+      const subParts = [crmUser.email || sec.iap_email, crmUser.branch, iapTag].filter(Boolean);
       $("#crm-user-sub").textContent = subParts.join(" · ");
     }
 
@@ -935,7 +943,9 @@
     cp.className = "badge " + (hasAuth ? "ok" : "warn");
 
     const parts = [];
-    if (sec.has_crm_token) parts.push("CRM-Sitzung aktiv");
+    if (sec.has_crm_token) parts.push("CRM-Token");
+    if (sec.has_iap_session) parts.push("Google-IAP-Token");
+    if (sec.has_iap_client_secret) parts.push("IAP-Secret");
     if (sec.has_vertex_api_key) parts.push(`API-Key (${sec.vertex_api_key_masked})`);
     if (sec.has_vertex_sa_json) parts.push("Service-Account JSON");
     $("#cfg-vertex-secret-status").textContent = parts.length ? "Im Tresor: " + parts.join(" · ") : "";
@@ -1428,34 +1438,39 @@
       const toast = $("#cfg-key-toast");
       toast.classList.add("hidden");
       const url = $("#cfg-crm-url").value.trim();
-      const res = await api().start_crm_login(url);
+      const iapSec = $("#cfg-iap-secret").value.trim() || $("#cfg-iap-secret-adv").value.trim();
+      const res = await api().start_crm_login(url, iapSec);
       if (!res.ok) {
         toast.textContent = "Fehler: " + (res.error || "Anmeldung konnte nicht gestartet werden.");
         toast.className = "result-toast error";
         return;
       }
-      $("#crm-login-status").textContent = "Bitte im geöffneten Browser anmelden…";
+      $("#cfg-iap-secret").value = "";
+      $("#cfg-iap-secret-adv").value = "";
+      $("#crm-login-status").textContent = res.step_label || "Bitte im geöffneten Browser anmelden…";
       $("#btn-crm-login").disabled = true;
       $("#btn-crm-cancel").classList.remove("hidden");
 
       if (crmPollTimer) clearInterval(crmPollTimer);
       crmPollTimer = setInterval(async () => {
         const st = await api().get_crm_login_status();
-        if (st.status === "success") {
+        if (st.status === "waiting_iap" || st.status === "waiting_crm") {
+          if (st.step_label) $("#crm-login-status").textContent = st.step_label;
+        } else if (st.status === "success") {
           stopCrmPolling();
           if (st.state) applyBootState(st.state);
           else await loadInitialState();
-          toast.textContent = "✓ Erfolgreich mit neXt Match CRM verbunden.";
+          toast.textContent = "✓ Erfolgreich über Google IAP & neXt Match CRM verbunden.";
           toast.className = "result-toast";
         } else if (st.status === "error" || st.status === "cancelled") {
           stopCrmPolling();
-          $("#crm-login-status").textContent = "Kein API-Key nötig – nutzt deine CRM-Rechte.";
+          $("#crm-login-status").textContent = "Doppel-Schloss: Google IAP + neXt CRM-Rechte.";
           if (st.status === "error") {
             toast.textContent = "Fehler: " + (st.error || "Anmeldung fehlgeschlagen.");
             toast.className = "result-toast error";
           }
         }
-      }, 700);
+      }, 600);
     };
 
     $("#btn-crm-cancel").onclick = async () => {
@@ -1487,10 +1502,13 @@
     };
 
     $("#btn-save-keys").onclick = async () => {
+      const iapSecNew = $("#cfg-iap-secret-adv").value.trim() || $("#cfg-iap-secret").value.trim();
       const payload = {
         region: $("#cfg-region").value,
         vertex_auth_mode: $("#cfg-vertex-auth").value,
         crm_base_url: $("#cfg-crm-url").value.trim(),
+        iap_oauth_client_id: $("#cfg-iap-client-id").value.trim(),
+        iap_client_secret_new: iapSecNew,
         vertex_project: $("#cfg-vertex-project").value.trim(),
         vertex_model: S.selectedModel,
         pdf_filename_pattern: $("#cfg-pdf-pattern").value.trim(),

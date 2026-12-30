@@ -352,20 +352,36 @@ def test_crm_proxy_and_pkce_login():
              mock.patch("app.crm_auth.get_crm_token", side_effect=_mock_get):
             # PKCE browser login simulation
             login = CRMLoginSession()
-            started = login.start(base_url, timeout_s=10, open_browser=False)
-            qs = urllib.parse.parse_qs(urllib.parse.urlparse(started["auth_url"]).query)
-            code = "onetime_code_123"
-            stored_codes[code] = {"challenge": qs["code_challenge"][0], "callback": qs["callback"][0]}
-            # Simulate CRM redirecting browser to local loopback callback
-            cb = rq.get(qs["callback"][0], params={"code": code, "state": qs["state"][0]}, timeout=5)
-            assert cb.status_code == 200
+            login.start(base_url, timeout_s=10, open_browser=False)
             for _ in range(40):
                 st = login.get_status()
-                if st["status"] != "waiting":
+                if st["status"] == "waiting_crm":
                     break
-                threading.Event().wait(0.05)
-            assert st["status"] == "success" and mem_secrets["token"] == valid_token, st
-            assert mem_secrets["user"]["name"] == "Stefan Grasl"
+                threading.Event().wait(0.02)
+            assert st["status"] == "waiting_crm", st
+            # Intercept generated auth_url via mock_open? Easier: verify CRMLoginSession end-to-end below
+            login.cancel()
+            with mock.patch("webbrowser.open") as fake_open:
+                login2 = CRMLoginSession()
+                login2.start(base_url, timeout_s=10, open_browser=True)
+                for _ in range(40):
+                    if fake_open.called:
+                        break
+                    threading.Event().wait(0.02)
+                assert fake_open.called
+                auth_url = fake_open.call_args[0][0]
+                qs = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)
+                code = "onetime_code_123"
+                stored_codes[code] = {"challenge": qs["code_challenge"][0], "callback": qs["callback"][0]}
+                cb = rq.get(qs["callback"][0], params={"code": code, "state": qs["state"][0]}, timeout=5)
+                assert cb.status_code == 200
+                for _ in range(40):
+                    st = login2.get_status()
+                    if st["status"] != "waiting_crm":
+                        break
+                    threading.Event().wait(0.05)
+                assert st["status"] == "success" and mem_secrets["token"] == valid_token, st
+                assert mem_secrets["user"]["name"] == "Stefan Grasl"
 
             cfg = default_config()
             cfg["vertex_auth_mode"] = "crm_proxy"
@@ -400,6 +416,106 @@ def test_crm_proxy_and_pkce_login():
         srv.server_close()
 
 
+def test_iap_dual_lock_and_refresh():
+    import base64
+    import json
+    import time
+    from unittest import mock
+
+    from app.config import DEFAULT_CRM_BASE_URL, DEFAULT_IAP_CLIENT_ID
+    from app.crm_auth import (
+        IAP_EMAIL_KEY,
+        IAP_ID_TOKEN_EXP_KEY,
+        IAP_ID_TOKEN_KEY,
+        IAP_REFRESH_TOKEN_KEY,
+        _crm_request,
+        build_crm_headers,
+        decode_jwt_payload,
+        verify_email_binding,
+    )
+
+    def _make_fake_jwt(email: str, exp: int) -> str:
+        hdr = base64.urlsafe_b64encode(json.dumps({"alg": "RS256"}).encode()).rstrip(b"=").decode()
+        pay = base64.urlsafe_b64encode(json.dumps({"email": email, "exp": exp}).encode()).rstrip(b"=").decode()
+        return f"{hdr}.{pay}.fakesig"
+
+    # 1. Defaults match production CRM & Desktop OAuth Client-ID
+    cfg = default_config()
+    assert cfg["crm_base_url"] == DEFAULT_CRM_BASE_URL == "https://crm.nextwork.ch"
+    assert cfg["iap_oauth_client_id"] == DEFAULT_IAP_CLIENT_ID
+
+    # 2. JWT decode + strict 1:1 email binding
+    expired_tok = _make_fake_jwt("s.grasl@nextwork.ch", int(time.time()) - 60)
+    fresh_tok = _make_fake_jwt("s.grasl@nextwork.ch", int(time.time()) + 3600)
+    assert decode_jwt_payload(fresh_tok)["email"] == "s.grasl@nextwork.ch"
+    verify_email_binding("s.grasl@nextwork.ch", "S.Grasl@nextwork.ch")
+    try:
+        verify_email_binding("other@nextwork.ch", "s.grasl@nextwork.ch")
+        raise AssertionError("Should reject mismatched emails")
+    except PermissionError:
+        pass
+
+    # 3. Silent refresh + dual headers + no browser Origin / Sec-Fetch-Site headers
+    mem = {
+        IAP_ID_TOKEN_KEY: expired_tok,
+        IAP_ID_TOKEN_EXP_KEY: str(int(time.time()) - 60),
+        IAP_REFRESH_TOKEN_KEY: "fake_refresh_tok",
+        IAP_EMAIL_KEY: "s.grasl@nextwork.ch",
+    }
+    captured_posts = []
+    captured_reqs = []
+
+    class _FakeResp:
+        def __init__(self, status_code, body, content_type="application/json"):
+            self.status_code = status_code
+            self._body = body
+            self.headers = {"Content-Type": content_type}
+            self.text = body if isinstance(body, str) else json.dumps(body)
+        def json(self):
+            return self._body
+
+    def _fake_post(url, **kwargs):
+        captured_posts.append((url, kwargs))
+        return _FakeResp(200, {"id_token": fresh_tok, "expires_in": 3600})
+
+    def _fake_request(method, url, **kwargs):
+        captured_reqs.append((method, url, kwargs.get("headers") or {}))
+        return _FakeResp(200, {"ok": True})
+
+    with mock.patch("app.crm_auth.get_secret", side_effect=lambda k: mem.get(k, "")), \
+         mock.patch("app.crm_auth.set_secret", side_effect=lambda k, v: mem.__setitem__(k, v)), \
+         mock.patch("app.crm_auth.get_iap_client_secret", return_value="test_client_secret"), \
+         mock.patch("app.crm_auth.get_crm_token", return_value="gw_crm_token_abc"), \
+         mock.patch("app.crm_auth.requests.post", side_effect=_fake_post), \
+         mock.patch("app.crm_auth.requests.request", side_effect=_fake_request):
+        hdrs = build_crm_headers("https://crm.nextwork.ch", cfg=cfg, include_auth=True, include_content_type=True)
+        assert hdrs["Proxy-Authorization"] == f"Bearer {fresh_tok}"
+        assert hdrs["Authorization"] == "Bearer gw_crm_token_abc"
+        assert hdrs["Content-Type"] == "application/json"
+        assert "Origin" not in hdrs and "Sec-Fetch-Site" not in hdrs
+        assert len(captured_posts) == 1 and captured_posts[0][0] == "https://oauth2.googleapis.com/token"
+        assert captured_posts[0][1]["data"]["grant_type"] == "refresh_token"
+
+        # Localhost skips IAP header
+        local_hdrs = build_crm_headers("http://127.0.0.1:8080", cfg=cfg, include_auth=True, include_content_type=True)
+        assert "Proxy-Authorization" not in local_hdrs
+        assert local_hdrs["Authorization"] == "Bearer gw_crm_token_abc"
+
+        # Retry once on simulated IAP HTML 401
+        call_no = {"n": 0}
+        def _fake_iap_retry(method, url, **kwargs):
+            call_no["n"] += 1
+            if call_no["n"] == 1:
+                return _FakeResp(401, "<html>Invalid IAP credentials</html>", content_type="text/html")
+            return _FakeResp(200, {"ok": True})
+
+        with mock.patch("app.crm_auth.requests.request", side_effect=_fake_iap_retry):
+            r = _crm_request("POST", "https://crm.nextwork.ch/api/ghostwriter/extract", "https://crm.nextwork.ch", cfg=cfg, json_body={"prompt": "x"})
+            assert r.status_code == 200 and call_no["n"] == 2 and len(captured_posts) == 2
+
+    print("PASS: test_iap_dual_lock_and_refresh")
+
+
 if __name__ == "__main__":
     test_eu_region_lock()
     test_pii_scanner_hardened()
@@ -407,4 +523,5 @@ if __name__ == "__main__":
     test_sanitizer_and_truncation_warning()
     test_docx_learning_and_pdf_synthetic()
     test_crm_proxy_and_pkce_login()
+    test_iap_dual_lock_and_refresh()
     print("ALL_V2_TESTS_PASSED")

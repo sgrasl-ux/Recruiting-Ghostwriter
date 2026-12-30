@@ -298,20 +298,13 @@ def _call_crm_proxy(
     timeout_s: int = 120,
     retries: int = 1,
 ) -> str:
-    from app.crm_auth import get_crm_token, normalize_crm_base_url
+    from app.crm_auth import _crm_request, normalize_crm_base_url
 
     base = normalize_crm_base_url(cfg.get("crm_base_url") or "")
     if not base:
         raise ValueError("Keine neXt Match CRM-Adresse hinterlegt. Bitte in den Einstellungen eintragen.")
-    token = get_crm_token()
-    if not token:
-        raise ValueError("Nicht beim neXt Match CRM angemeldet. Bitte in den Einstellungen anmelden.")
 
     url = f"{base}/api/ghostwriter/extract"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-    }
     payload = {
         "prompt": prompt,
         "region": region,
@@ -323,7 +316,15 @@ def _call_crm_proxy(
 
     last_err = ""
     for attempt in range(retries + 1):
-        resp = requests.post(url, headers=headers, json=payload, timeout=timeout_s)
+        resp = _crm_request(
+            "POST",
+            url,
+            crm_base_url=base,
+            cfg=cfg,
+            include_auth=True,
+            json_body=payload,
+            timeout_s=timeout_s,
+        )
         if resp.status_code < 400:
             data = resp.json()
             text = data.get("text")
@@ -336,7 +337,7 @@ def _call_crm_proxy(
         if resp.status_code == 401:
             raise PermissionError("CRM-Sitzung abgelaufen – bitte in den Einstellungen neu anmelden.")
         if resp.status_code == 403:
-            raise PermissionError("Kein Ghostwriter-Recht in deinem neXt Match CRM Konto freigeschaltet.")
+            raise PermissionError("Kein Ghostwriter-Recht oder Konto-Abweichung im neXt Match CRM.")
         if resp.status_code == 404:
             raise RuntimeError(f"CRM-Endpunkt nicht gefunden ({url}). Bitte Adresse prüfen.")
 
@@ -501,18 +502,18 @@ def check_available_models(cfg: Dict[str, Any]) -> Dict[str, Any]:
     """Probe all curated Gemini-4 models strictly inside the selected Europe West / EU region."""
     region = validate_eu_region(cfg)
     if cfg.get("vertex_auth_mode") == "crm_proxy":
-        from app.crm_auth import get_crm_token, normalize_crm_base_url
+        from app.crm_auth import _crm_request, normalize_crm_base_url
         base = normalize_crm_base_url(cfg.get("crm_base_url") or "")
-        token = get_crm_token()
         if not base:
             raise ValueError("Keine neXt Match CRM-Adresse hinterlegt.")
-        if not token:
-            raise ValueError("Nicht beim neXt Match CRM angemeldet.")
-        resp = requests.get(
+        resp = _crm_request(
+            "GET",
             f"{base}/api/ghostwriter/models",
+            crm_base_url=base,
+            cfg=cfg,
+            include_auth=True,
             params={"region": region},
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=20,
+            timeout_s=20,
         )
         if resp.status_code == 401:
             raise PermissionError("CRM-Sitzung abgelaufen – bitte neu anmelden.")
@@ -594,19 +595,19 @@ def test_ai_connection(cfg: Dict[str, Any]) -> Dict[str, Any]:
     region = validate_eu_region(cfg)
     model = (cfg.get("vertex_model") or "gemini-4-hydrogen").strip()
     if cfg.get("vertex_auth_mode") == "crm_proxy":
-        from app.crm_auth import get_crm_token, normalize_crm_base_url
+        from app.crm_auth import _crm_request, normalize_crm_base_url
         base = normalize_crm_base_url(cfg.get("crm_base_url") or "")
-        token = get_crm_token()
         if not base:
             raise ValueError("Keine neXt Match CRM-Adresse hinterlegt.")
-        if not token:
-            raise ValueError("Nicht beim neXt Match CRM angemeldet.")
         t0 = time.time()
-        resp = requests.get(
+        resp = _crm_request(
+            "GET",
             f"{base}/api/ghostwriter/health",
+            crm_base_url=base,
+            cfg=cfg,
+            include_auth=True,
             params={"region": region, "model": model},
-            headers={"Authorization": f"Bearer {token}"},
-            timeout=15,
+            timeout_s=15,
         )
         ms = int((time.time() - t0) * 1000)
         if resp.status_code == 401:

@@ -348,17 +348,21 @@
               </div>
             </div>
 
-            <!-- CRM Login Box -->
+            <!-- CRM Dual-Lock Login Box (Google IAP + CRM Ghostwriter) -->
             <div id="auth-box-crm" class="crm-auth-box" style="margin-top:14px;">
               <div id="crm-logged-out-view">
                 <div class="field" style="margin-bottom:10px;">
                   <label for="cfg-crm-url">neXt Match CRM-Adresse</label>
                   <input id="cfg-crm-url" class="input" type="url" placeholder="https://crm.nextwork.ch" />
                 </div>
+                <div class="field" id="crm-iap-secret-prompt" style="margin-bottom:10px;">
+                  <label for="cfg-iap-secret">Google IAP Client-Secret <span class="opt-tag">einmalig · lokal im Tresor</span></label>
+                  <input id="cfg-iap-secret" class="input" type="password" placeholder="Aus der Google Cloud Console einfügen (nie im Git-Repo)" />
+                </div>
                 <div class="crm-login-row">
                   <button type="button" id="btn-crm-login" class="btn primary md">Mit neXt CRM anmelden</button>
                   <button type="button" id="btn-crm-cancel" class="btn ghost md hidden">Abbrechen</button>
-                  <span id="crm-login-status" class="muted-sm">Kein API-Key nötig – nutzt deine CRM-Rechte.</span>
+                  <span id="crm-login-status" class="muted-sm">Doppel-Schloss: Google IAP + neXt CRM-Rechte.</span>
                 </div>
               </div>
 
@@ -393,8 +397,18 @@
               <summary>Erweiterte Optionen</summary>
               <div class="s-row-split" style="margin-top:12px;">
                 <div class="field">
+                  <label for="cfg-iap-client-id">Google OAuth Client-ID (IAP)</label>
+                  <input id="cfg-iap-client-id" class="input" type="text" placeholder="...apps.googleusercontent.com" />
+                </div>
+                <div class="field">
+                  <label for="cfg-iap-secret-adv">IAP Client-Secret ersetzen</label>
+                  <input id="cfg-iap-secret-adv" class="input" type="password" placeholder="Leer lassen = gespeichertes behalten" />
+                </div>
+              </div>
+              <div class="s-row-split" style="margin-top:10px;">
+                <div class="field">
                   <label for="cfg-vertex-project">Google Cloud Projekt-ID</label>
-                  <input id="cfg-vertex-project" class="input" type="text" placeholder="z.B. next-ghostwriter" />
+                  <input id="cfg-vertex-project" class="input" type="text" placeholder="z.B. next-crm-517706" />
                 </div>
                 <div class="field">
                   <label for="cfg-pdf-pattern">PDF-Dateiname</label>

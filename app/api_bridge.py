@@ -31,7 +31,12 @@ from app.crm_auth import (
     clear_crm_session,
     get_crm_token,
     get_crm_user_info,
+    get_iap_client_secret,
+    get_iap_email,
+    has_iap_client_secret,
+    has_iap_session,
     normalize_crm_base_url,
+    save_iap_client_secret,
 )
 from app.learning import (
     decide_global_proposal,
@@ -124,6 +129,10 @@ class GhostwriterAPI:
                 "has_crm_token": bool(get_crm_token()),
                 "crm_token_masked": mask_secret(get_crm_token()),
                 "crm_user": get_crm_user_info(),
+                "has_iap_client_secret": has_iap_client_secret(),
+                "iap_client_secret_masked": mask_secret(get_iap_client_secret()),
+                "has_iap_session": has_iap_session(),
+                "iap_email": get_iap_email(),
                 "has_vertex_api_key": has_secret("vertex_api_key"),
                 "vertex_api_key_masked": mask_secret(get_secret("vertex_api_key")),
                 "has_vertex_sa_json": has_secret("vertex_service_account_json"),
@@ -148,13 +157,15 @@ class GhostwriterAPI:
         cfg = load_config()
         for key in (
             "region", "vertex_project", "vertex_model", "vertex_auth_mode",
-            "crm_base_url", "shared_root", "pdf_filename_pattern", "branches", "active_branch_id",
+            "crm_base_url", "iap_oauth_client_id", "shared_root", "pdf_filename_pattern", "branches", "active_branch_id",
         ):
             if key in payload:
                 cfg[key] = payload[key]
 
         if payload.get("vertex_api_key_new"):
             set_secret("vertex_api_key", str(payload["vertex_api_key_new"]).strip())
+        if payload.get("iap_client_secret_new"):
+            save_iap_client_secret(str(payload["iap_client_secret_new"]).strip())
 
         try:
             save_config(cfg)
@@ -190,18 +201,26 @@ class GhostwriterAPI:
             "client_email": info.get("client_email", ""),
         }
 
-    def start_crm_login(self, crm_base_url: str = "") -> Dict[str, Any]:
+    def start_crm_login(self, crm_base_url: str = "", iap_client_secret_new: str = "") -> Dict[str, Any]:
         cfg = load_config()
         raw_url = (crm_base_url or cfg.get("crm_base_url") or "").strip()
         try:
             clean_url = normalize_crm_base_url(raw_url)
             if not clean_url:
                 return {"ok": False, "error": "Bitte zuerst die neXt Match CRM-Adresse eintragen."}
+            if iap_client_secret_new and iap_client_secret_new.strip():
+                save_iap_client_secret(iap_client_secret_new.strip())
             cfg["crm_base_url"] = clean_url
             cfg["vertex_auth_mode"] = "crm_proxy"
             save_config(cfg)
-            res = self._crm_login.start(clean_url, timeout_s=180, open_browser=True)
-            return {"ok": True, "status": res["status"], "crm_base_url": clean_url}
+            res = self._crm_login.start(clean_url, cfg=cfg, timeout_s=180, open_browser=True)
+            return {
+                "ok": True,
+                "status": res["status"],
+                "step_label": res.get("step_label", ""),
+                "uses_iap": res.get("uses_iap", False),
+                "crm_base_url": clean_url,
+            }
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
