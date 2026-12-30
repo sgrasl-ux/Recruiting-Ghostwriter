@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>neXt Ghostwriter · neXt work AG</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Refined Satin Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <img id="brand-logo" class="brand-logo" alt="neXt Ghostwriter" />
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="btn-update-badge" class="top-pill update hidden" title="Neue Version verfügbar">
+          Update verfügbar
+        </button>
+
+        <div class="branch-wrap" title="Aktive Filiale wechseln">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          <select id="branch-dropdown" class="branch-select" aria-label="Filiale"></select>
+        </div>
+
+        <span id="region-pill" class="shield-pill" title="Datenschutz aktiv: KI-Verarbeitung ausschliesslich in Europa / Schweiz">
+          <span class="dot-live"></span>
+          <span id="region-pill-text">Zürich (CH)</span>
+        </span>
+
+        <button type="button" id="btn-new-candidate" class="top-btn" title="Neuen Kandidaten starten">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Neu</span>
+        </button>
+
+        <button type="button" id="btn-settings" class="top-btn icon-only" title="Einstellungen öffnen" aria-label="Einstellungen öffnen">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating Stepper -->
+    <div class="stepper-shell">
+      <nav id="stepper" class="stepper" role="tablist" aria-label="Arbeitsschritte">
+        <button type="button" class="step-tab active" data-step="1" role="tab">
+          <span class="step-num" data-num="1">1</span>
+          <span class="step-copy">
+            <span class="step-label">Unterlagen</span>
+            <span class="step-hint">Ablegen &amp; prüfen</span>
+          </span>
+        </button>
+
+        <span class="step-connector" aria-hidden="true"></span>
+
+        <button type="button" class="step-tab" data-step="2" role="tab">
+          <span class="step-num" data-num="2">2</span>
+          <span class="step-copy">
+            <span class="step-label">Prüfen &amp; Word</span>
+            <span class="step-hint">Kontrollieren</span>
+          </span>
+        </button>
+
+        <span class="step-connector" aria-hidden="true"></span>
+
+        <button type="button" class="step-tab" data-step="3" role="tab">
+          <span class="step-num" data-num="3">3</span>
+          <span class="step-copy">
+            <span class="step-label">Fertiges PDF</span>
+            <span class="step-hint">Versandbereit</span>
+          </span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Global Alert -->
+    <div id="global-alert" class="global-alert hidden" role="alert"></div>
+
+    <!-- Main Workspace -->
+    <main class="main-wrap">
+
+      <!-- STEP 1: UNTERLAGEN -->
+      <section class="panel active" data-panel="1">
+        <div class="step1-layout">
+          <div class="col-stack">
+            <!-- Elegant Atelier Dropzone -->
+            <div id="dropzone" class="dropzone spacious">
+              <div class="paper-stack" aria-hidden="true">
+                <span class="ps-card ps-back-l"></span>
+                <span class="ps-card ps-back-r"></span>
+                <span class="ps-card ps-front">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 16V8"/>
+                    <path d="m8.5 11.5 3.5-3.5 3.5 3.5"/>
+                  </svg>
+                </span>
+              </div>
+
+              <h1 class="drop-title">Unterlagen hier ablegen</h1>
+              <p class="drop-sub">Lebenslauf, Zeugnisse oder ganzen Ordner einfach reinziehen.</p>
+
+              <div class="drop-actions">
+                <button type="button" id="btn-pick-files" class="btn primary md">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  Dateien wählen
+                </button>
+                <button type="button" id="btn-pick-folder" class="btn secondary md">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  Ordner wählen
+                </button>
+              </div>
+
+              <div class="drop-formats">PDF · Word · Fotos · Text</div>
+            </div>
+
+            <!-- File List Card (only shown when files exist) -->
+            <div id="s1-files-card" class="card hidden">
+              <div class="card-head">
+                <h2>Deine Dateien</h2>
+                <div class="head-badges">
+                  <span id="s1-file-count" class="badge neutral">0 Dateien</span>
+                  <span id="s1-blocked-count" class="badge danger hidden">0 privat</span>
+                </div>
+              </div>
+              <div id="s1-file-list" class="file-list"></div>
+            </div>
+          </div>
+
+          <!-- Single Calm Right Studio Card -->
+          <aside class="card studio-card">
+            <div class="card-head compact">
+              <h2>Notiz <span class="opt-tag">optional</span></h2>
+            </div>
+            <p class="card-desc">Eintritt, eigenes Auto oder Besonderheiten aus dem Gespräch.</p>
+            <textarea id="interview-notes" class="textarea" rows="5"
+              placeholder="z.B. ab sofort verfügbar, Kat. B, sucht Festanstellung in der Region…"></textarea>
+
+            <button type="button" id="btn-run-analysis" class="btn accent xl full-w" style="margin-top:18px;">
+              <span>Dossier erstellen</span>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+
+            <div class="studio-divider"></div>
+
+            <div class="studio-trust">
+              <div class="trust-line">
+                <svg class="t-ic ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span><strong>Privatdaten bleiben lokal</strong> – AHV, Ausweise &amp; Bankkarten werden gestoppt.</span>
+              </div>
+              <div class="trust-line">
+                <svg class="t-ic info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span><strong>Geschützt in Zürich (CH)</strong> – nur Gemini 4 in Europa.</span>
+              </div>
+              <div class="trust-line">
+                <svg class="t-ic muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span><strong>Originale bleiben sicher</strong> – sauber abgelegt im Ordner.</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- STEP 2: PRÜFEN & WORD -->
+      <section class="panel" data-panel="2">
+        <div id="s2-merge-box" class="merge-banner hidden"></div>
+
+        <div class="step2-layout">
+          <div class="col-stack">
+            <div class="card paper-card">
+              <div class="card-head">
+                <div class="seg-control" role="tablist">
+                  <button type="button" id="btn-mode-preview" class="seg-btn active">Ansicht</button>
+                  <button type="button" id="btn-mode-edit" class="seg-btn">Bearbeiten</button>
+                </div>
+                <span id="s2-tpl-badge" class="badge neutral"></span>
+              </div>
+
+              <div id="s2-docx-preview" class="docx-paper">
+                <div class="empty-soft">Noch keine Analyse ausgeführt.</div>
+              </div>
+
+              <div id="s2-docx-editor" class="docx-editor hidden"></div>
+
+              <div class="photo-controls">
+                <span id="s2-photo-stage" class="muted-sm">Foto: –</span>
+                <div class="btn-group">
+                  <button type="button" id="btn-toggle-photo" class="btn sm ghost">Foto ein/aus</button>
+                  <button type="button" id="btn-custom-photo" class="btn sm secondary">Anderes Foto…</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="col-stack">
+            <div class="card">
+              <div class="card-head">
+                <h2>Hinweise für dich</h2>
+                <span id="s2-check-badge" class="badge warn">Prüfen</span>
+              </div>
+              <div id="s2-analysis-body" class="analysis-body">
+                <div class="empty-soft">Erscheint nach der Auswertung.</div>
+              </div>
+            </div>
+
+            <div class="card studio-card">
+              <div class="card-head compact">
+                <h2>Word-Dossier speichern</h2>
+                <span id="s2-filing-status" class="badge neutral">Bereit</span>
+              </div>
+              <p id="s2-filing-details" class="card-desc">
+                Legt den Kandidatenordner an, übernimmt die Originale und erstellt die Word-Datei.
+              </p>
+              <div class="stack-actions">
+                <button type="button" id="btn-create-docx" class="btn primary lg full-w">Speichern &amp; Word erstellen</button>
+                <div class="row-2-actions">
+                  <button type="button" id="btn-open-word" class="btn secondary md hidden">In Word öffnen</button>
+                  <button type="button" id="btn-open-folder-s2" class="btn ghost md hidden">Ordner öffnen</button>
+                </div>
+                <button type="button" id="btn-goto-step3" class="btn ok lg full-w hidden">
+                  <span>Weiter zum PDF</span>
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- STEP 3: FERTIGES PDF -->
+      <section class="panel" data-panel="3">
+        <div id="s3-learning-box" class="learning-box hidden">
+          <div class="card-head">
+            <h2>Änderungen aus Word erkannt</h2>
+            <span class="badge info">Lernen</span>
+          </div>
+          <p class="card-desc" style="margin-bottom:10px;">
+            Sollen einzelne Formulierungen künftig automatisch berücksichtigt werden? (Keine Personendaten.)
+          </p>
+          <div id="s3-learning-list"></div>
+        </div>
+
+        <div class="card step3-card">
+          <div class="card-head">
+            <div>
+              <h2>Was kommt mit ins Kunden-PDF?</h2>
+              <p class="card-desc" style="margin:3px 0 0;">Einfach anhaken, was der Kunde sehen darf. Reihenfolge per Pfeil ändern.</p>
+            </div>
+            <div class="head-badges">
+              <span id="s3-pdf-stats" class="badge ok">0 Dokumente</span>
+              <button type="button" id="btn-refresh-pdf-list" class="btn sm ghost">↻ Aktualisieren</button>
+            </div>
+          </div>
+
+          <div id="s3-pdf-list" class="pdf-list">
+            <div class="empty-soft">Bitte erst in Schritt 2 das Word-Dossier erstellen.</div>
+          </div>
+
+          <div class="trust-row">
+            <span class="mini-check">✓ Word-Layout 1:1</span>
+            <span class="mini-check">✓ Scans gerade gerichtet</span>
+            <span class="mini-check">✓ Metadaten bereinigt</span>
+            <span class="mini-check">✓ Mail-tauglich</span>
+          </div>
+
+          <div class="step3-cta">
+            <button type="button" id="btn-build-pdf" class="btn ok xl">
+              ✓ PDF jetzt erstellen
+            </button>
+            <button type="button" id="btn-open-pdf" class="btn primary md hidden">PDF öffnen</button>
+            <button type="button" id="btn-open-folder-s3" class="btn secondary md hidden">Ordner öffnen</button>
+          </div>
+
+          <div id="s3-result-toast" class="result-toast hidden"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Quiet Status Footer -->
+    <footer class="footer">
+      <div class="footer-left">
+        <span id="s1-active-summary" class="footer-meta"></span>
+        <span class="hidden" id="s1-base-path"></span>
+        <span class="hidden" id="s1-tpl-name"></span>
+        <span class="hidden" id="s1-model-name"></span>
+      </div>
+      <span id="footer-status" class="footer-status">Bereit</span>
+    </footer>
+  </div>
+
+  <!-- REFINED SETTINGS MODAL (macOS / Linear style, no nested boxes) -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="settings-dialog">
+      <aside class="settings-nav">
+        <div class="settings-nav-title" id="settings-title">Einstellungen</div>
+
+        <button type="button" class="subtab active" data-subtab="vertex">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>KI &amp; Schutz</span>
+        </button>
+
+        <button type="button" class="subtab" data-subtab="branches">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Filialen</span>
+        </button>
+
+        <button type="button" class="subtab" data-subtab="learning">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span>Regeln &amp; Updates</span>
+        </button>
+
+        <div class="settings-nav-foot">
+          <span id="app-version-label">v2.0.0</span> · Windows-Tresor
+        </div>
+      </aside>
+
+      <div class="settings-body">
+        <button type="button" id="btn-close-settings" class="modal-close" title="Schliessen (Esc)" aria-label="Schliessen">×</button>
+
+        <!-- TAB 1: KI & SCHUTZ -->
+        <div class="subpanel active" data-subpanel="vertex">
+          <div class="sp-head">
+            <div>
+              <h2>KI &amp; Datenschutz</h2>
+              <p>Ausschliesslich Gemini 4 · Verarbeitung nur in Europa / Schweiz.</p>
+            </div>
+            <span id="cfg-connection-pill" class="badge neutral">Prüfe…</span>
+          </div>
+
+          <div class="s-group">
+            <div class="s-row-split">
+              <div class="field">
+                <label>Zugang</label>
+                <div class="seg-control compact" id="auth-seg">
+                  <button type="button" class="seg-btn active" data-auth="crm_proxy">neXt CRM</button>
+                  <button type="button" class="seg-btn" data-auth="api_key">API-Key</button>
+                  <button type="button" class="seg-btn" data-auth="service_account">JSON</button>
+                </div>
+                <select id="cfg-vertex-auth" class="hidden">
+                  <option value="crm_proxy">neXt CRM</option>
+                  <option value="api_key">API-Key</option>
+                  <option value="service_account">Service-Account</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="cfg-region">Standort (CH / EU)</label>
+                <select id="cfg-region" class="input"></select>
+              </div>
+            </div>
+
+            <!-- CRM Login Box -->
+            <div id="auth-box-crm" class="crm-auth-box" style="margin-top:14px;">
+              <div id="crm-logged-out-view">
+                <div class="field" style="margin-bottom:10px;">
+                  <label for="cfg-crm-url">neXt Match CRM-Adresse</label>
+                  <input id="cfg-crm-url" class="input" type="url" placeholder="https://crm.nextwork.ch" />
+                </div>
+                <div class="crm-login-row">
+                  <button type="button" id="btn-crm-login" class="btn primary md">Mit neXt CRM anmelden</button>
+                  <button type="button" id="btn-crm-cancel" class="btn ghost md hidden">Abbrechen</button>
+                  <span id="crm-login-status" class="muted-sm">Kein API-Key nötig – nutzt deine CRM-Rechte.</span>
+                </div>
+              </div>
+
+              <div id="crm-logged-in-view" class="crm-connected hidden">
+                <div class="crm-user-info">
+                  <span class="dot-live"></span>
+                  <div>
+                    <div id="crm-user-name" class="crm-user-title">Angemeldet</div>
+                    <div id="crm-user-sub" class="muted-sm">neXt Match CRM</div>
+                  </div>
+                </div>
+                <button type="button" id="btn-crm-logout" class="btn sm ghost">Abmelden</button>
+              </div>
+            </div>
+
+            <div class="field hidden" id="auth-box-key" style="margin-top:14px;">
+              <label for="cfg-vertex-key">Vertex API-Key</label>
+              <input id="cfg-vertex-key" class="input" type="password" placeholder="Leer lassen, um den gespeicherten Key zu behalten" />
+            </div>
+
+            <div class="field hidden" id="auth-box-sa" style="margin-top:14px;">
+              <label>Service-Account JSON-Datei</label>
+              <div class="input-row">
+                <button type="button" id="btn-load-sa-json" class="btn secondary md">JSON-Datei wählen…</button>
+                <span class="muted-sm">Rolle: Vertex AI User</span>
+              </div>
+            </div>
+
+            <div id="cfg-vertex-secret-status" class="field-hint" style="margin-top:7px;"></div>
+
+            <details class="adv-details">
+              <summary>Erweiterte Optionen</summary>
+              <div class="s-row-split" style="margin-top:12px;">
+                <div class="field">
+                  <label for="cfg-vertex-project">Google Cloud Projekt-ID</label>
+                  <input id="cfg-vertex-project" class="input" type="text" placeholder="z.B. next-ghostwriter" />
+                </div>
+                <div class="field">
+                  <label for="cfg-pdf-pattern">PDF-Dateiname</label>
+                  <input id="cfg-pdf-pattern" class="input" type="text" placeholder="Dossier_{NACHNAME}_{VORNAME}.pdf" />
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <div class="s-group">
+            <div class="s-section-head">
+              <div>
+                <div class="s-label">Gemini-4-Modell</div>
+                <div class="muted-sm">Aktiv: <strong id="cfg-active-model-label">Gemini 4 Hydrogen</strong></div>
+              </div>
+              <div class="head-badges">
+                <span id="cfg-model-probe-badge" class="badge neutral">Ungeprüft</span>
+                <button type="button" id="btn-probe-models" class="btn sm secondary">Live prüfen</button>
+              </div>
+            </div>
+            <div id="cfg-model-grid" class="model-grid"></div>
+          </div>
+
+          <div id="cfg-key-toast" class="result-toast hidden"></div>
+
+          <div class="sp-footer">
+            <button type="button" id="btn-test-ai" class="btn ghost md">Verbindung testen</button>
+            <button type="button" id="btn-save-keys" class="btn accent md">Speichern</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: FILIALEN -->
+        <div class="subpanel" data-subpanel="branches">
+          <div class="sp-head">
+            <div>
+              <h2>Filialen &amp; Vorlagen</h2>
+              <p>Ordner und Word-Vorlage pro Standort.</p>
+            </div>
+            <button type="button" id="btn-add-branch" class="btn sm secondary">+ Filiale</button>
+          </div>
+
+          <div id="cfg-branches-list" class="branches-scroll"></div>
+          <div id="cfg-branch-toast" class="result-toast hidden"></div>
+
+          <div class="sp-footer">
+            <span class="muted-sm">Sargans &amp; Zürich</span>
+            <button type="button" id="btn-save-branches" class="btn accent md">Filialen speichern</button>
+          </div>
+        </div>
+
+        <!-- TAB 3: REGELN & UPDATES -->
+        <div class="subpanel" data-subpanel="learning">
+          <div class="sp-head">
+            <div>
+              <h2>Regeln &amp; Updates</h2>
+              <p>Eigener Stil bleibt lokal – Firmenregeln werden geteilt.</p>
+            </div>
+            <span id="cfg-admin-badge" class="badge neutral">Lesen</span>
+          </div>
+
+          <div class="s-group">
+            <div class="s-label" style="margin-bottom:8px;">Mein Schreibstil <span class="opt-tag">lokal</span></div>
+            <div class="input-row" style="margin-bottom:10px;">
+              <input id="new-personal-style" class="input" type="text" placeholder="z.B. Stichpunkte kurz halten (max. 5 Wörter)…" />
+              <button type="button" id="btn-add-personal-style" class="btn primary md">Merken</button>
+            </div>
+            <div id="cfg-personal-rules"></div>
+          </div>
+
+          <div class="s-group">
+            <div class="s-label" style="margin-bottom:4px;">Team-Regeln &amp; Updates</div>
+            <div id="cfg-global-rules" class="muted-sm"></div>
+            <div id="cfg-proposals-section" style="margin-top:10px;"></div>
+
+            <details class="adv-details" style="margin-top:12px;">
+              <summary>Update-Ordner anpassen</summary>
+              <div class="input-row" style="margin-top:10px;">
+                <input id="cfg-shared-root" class="input" type="text" />
+                <button type="button" id="btn-pick-shared-root" class="btn sm secondary">Wählen…</button>
+                <button type="button" id="btn-save-shared-root" class="btn sm primary">OK</button>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden">
+    <div class="confirm-dialog">
+      <h3>Privatdokument wirklich freigeben?</h3>
+      <p id="confirm-modal-text" class="card-desc"></p>
+      <div class="confirm-actions">
+        <button type="button" id="confirm-cancel" class="btn secondary md">Sicher lassen</button>
+        <button type="button" id="confirm-ok" class="btn danger-btn md">Trotzdem senden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="modal-backdrop hidden">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div id="loading-text">Bitte warten…</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
