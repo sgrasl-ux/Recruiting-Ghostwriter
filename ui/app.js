@@ -554,37 +554,137 @@
     paper.textContent = "";
     if (!d) return;
 
-    const head = document.createElement("div");
-    head.className = "docx-head";
-    const hLeft = document.createElement("div");
-    const nameEl = document.createElement("div");
-    nameEl.style.cssText = "font-size:18px;font-weight:700;color:#141d2e;";
-    nameEl.textContent = d.name_vollstaendig || "k.A.";
-    const jobEl = document.createElement("div");
-    jobEl.style.cssText = "font-size:13px;font-weight:700;color:#334155;margin-top:3px;";
-    jobEl.textContent = d.berufstitel || "k.A.";
-    hLeft.appendChild(nameEl);
-    hLeft.appendChild(jobEl);
-    head.appendChild(hLeft);
+    const logoUrl = (S.boot && S.boot.official_logo_light_url) || "";
+    const xUrl = (S.boot && S.boot.official_x_url) || "";
+    const branchName = (S.boot && S.boot.active_branch && S.boot.active_branch.name) || "Sargans";
+    const isZurich = branchName.toLowerCase().includes("zürich") || branchName.toLowerCase().includes("zuerich");
 
+    const footerLeft = isZurich
+      ? ["Temporär- und Dauerstellen", "Zürich"]
+      : ["Temporär- und Dauerstellen", "Bahnhofpark 1 · 7320 Sargans"];
+    const footerRight = isZurich
+      ? ["www.nextwork.ch", "zuerich@nextwork.ch"]
+      : ["Telefon 081 720 01 40 · Fax 081 720 01 40", "www.nextwork.ch · sargans@nextwork.ch"];
+
+    const makeFooter = () => {
+      const f = document.createElement("div");
+      f.className = "cv-footer";
+      const fl = document.createElement("div");
+      fl.className = "cv-footer-col left";
+      const fl1 = document.createElement("strong");
+      fl1.textContent = footerLeft[0];
+      const fl2 = document.createElement("span");
+      fl2.textContent = footerLeft[1];
+      fl.appendChild(fl1);
+      fl.appendChild(fl2);
+
+      const fc = document.createElement("div");
+      fc.className = "cv-footer-center";
+      if (xUrl) {
+        const xi = document.createElement("img");
+        xi.src = xUrl;
+        xi.alt = "X";
+        xi.className = "cv-footer-x";
+        fc.appendChild(xi);
+      }
+
+      const fr = document.createElement("div");
+      fr.className = "cv-footer-col right";
+      const fr1 = document.createElement("span");
+      fr1.textContent = footerRight[0];
+      const fr2 = document.createElement("span");
+      fr2.textContent = footerRight[1];
+      fr.appendChild(fr1);
+      fr.appendChild(fr2);
+
+      f.appendChild(fl);
+      f.appendChild(fc);
+      f.appendChild(fr);
+      return f;
+    };
+
+    const makeHeaderLogo = (sizeClass) => {
+      const wrap = document.createElement("div");
+      wrap.className = "cv-logo-wrap " + sizeClass;
+      if (logoUrl) {
+        const img = document.createElement("img");
+        img.src = logoUrl;
+        img.alt = "neXt work";
+        wrap.appendChild(img);
+      }
+      return wrap;
+    };
+
+    // ===== PAGE 1: DECKBLATT (1:1 Vorlage_CV.docx) =====
+    const p1 = document.createElement("div");
+    p1.className = "cv-sheet cv-cover";
+    p1.appendChild(makeHeaderLogo("mini"));
+    p1.appendChild(makeHeaderLogo("hero"));
+
+    const conf = document.createElement("div");
+    conf.className = "cv-confidential";
+    conf.textContent = "Vertraulich";
+    p1.appendChild(conf);
+
+    const rule1 = document.createElement("div");
+    rule1.className = "cv-rule";
+    p1.appendChild(rule1);
+
+    const docLabel = document.createElement("div");
+    docLabel.className = "cv-cover-title";
+    docLabel.textContent = "BEWERBUNGSUNTERLAGEN";
+    p1.appendChild(docLabel);
+
+    const von = document.createElement("div");
+    von.className = "cv-cover-von";
+    von.textContent = "von";
+    p1.appendChild(von);
+
+    const fullName = document.createElement("div");
+    fullName.className = "cv-cover-name";
+    fullName.textContent = d.name_vollstaendig || "k.A.";
+    p1.appendChild(fullName);
+
+    const rule2 = document.createElement("div");
+    rule2.className = "cv-rule";
+    p1.appendChild(rule2);
+
+    const photoSlot = document.createElement("div");
+    photoSlot.className = "cv-cover-photo";
     if (S.usePhoto && S.photo && S.photo.found && S.photo.data_url) {
       const pImg = document.createElement("img");
-      pImg.className = "docx-photo-img";
       pImg.src = S.photo.data_url;
       pImg.alt = "Kandidatenfoto";
-      head.appendChild(pImg);
+      photoSlot.appendChild(pImg);
     }
-    paper.appendChild(head);
+    p1.appendChild(photoSlot);
 
-    const secP = document.createElement("div");
-    secP.className = "docx-section";
-    secP.textContent = "Personalien";
-    paper.appendChild(secP);
+    const coverJob = document.createElement("div");
+    coverJob.className = "cv-cover-job";
+    coverJob.textContent = d.berufstitel || "k.A.";
+    p1.appendChild(coverJob);
 
+    p1.appendChild(makeFooter());
+    paper.appendChild(p1);
+
+    // ===== PAGE 2: LEBENSLAUF (1:1 Vorlage_CV.docx) =====
+    const p2 = document.createElement("div");
+    p2.className = "cv-sheet cv-body-sheet";
+    p2.appendChild(makeHeaderLogo("mini"));
+
+    const addBar = (title) => {
+      const bar = document.createElement("div");
+      bar.className = "cv-bar";
+      bar.textContent = title;
+      p2.appendChild(bar);
+    };
+
+    // Personalien
+    addBar("Personalien");
     const pers = d.personalien || {};
     const phSet = new Set(S.templateInfo.placeholders || []);
     const kv = document.createElement("div");
-    kv.className = "docx-kv";
+    kv.className = "cv-kv";
     const fields = [
       ["Name", pers.nachname],
       ["Vorname", pers.vorname],
@@ -608,18 +708,15 @@
       kv.appendChild(kEl);
       kv.appendChild(vEl);
     });
-    paper.appendChild(kv);
+    p2.appendChild(kv);
 
-    const secB = document.createElement("div");
-    secB.className = "docx-section";
-    secB.textContent = "Berufserfahrung";
-    paper.appendChild(secB);
-
+    // Berufserfahrung
+    addBar("Berufserfahrung");
     (d.berufserfahrung || []).forEach((st) => {
       const box = document.createElement("div");
-      box.className = "docx-station";
+      box.className = "cv-station";
       const row = document.createElement("div");
-      row.className = "docx-kv";
+      row.className = "cv-kv";
       const per = document.createElement("span");
       per.textContent = st.zeitraum || "";
       const tit = document.createElement("strong");
@@ -635,7 +732,7 @@
       box.appendChild(row);
       if (st.taetigkeiten && st.taetigkeiten.length) {
         const ul = document.createElement("ul");
-        ul.className = "docx-bullets";
+        ul.className = "cv-bullets";
         st.taetigkeiten.forEach((t) => {
           const li = document.createElement("li");
           li.textContent = t;
@@ -643,19 +740,16 @@
         });
         box.appendChild(ul);
       }
-      paper.appendChild(box);
+      p2.appendChild(box);
     });
 
-    const secA = document.createElement("div");
-    secA.className = "docx-section";
-    secA.textContent = "Ausbildung";
-    paper.appendChild(secA);
-
+    // Ausbildung / Schulbildung
+    addBar("Ausbildung / Schulbildung");
     (d.ausbildung || []).forEach((ab) => {
       const box = document.createElement("div");
-      box.className = "docx-station";
+      box.className = "cv-station";
       const row = document.createElement("div");
-      row.className = "docx-kv";
+      row.className = "cv-kv";
       const per = document.createElement("span");
       per.textContent = ab.zeitraum || "";
       const tit = document.createElement("strong");
@@ -671,7 +765,7 @@
       box.appendChild(row);
       if (ab.schwerpunkte && ab.schwerpunkte.length) {
         const ul = document.createElement("ul");
-        ul.className = "docx-bullets";
+        ul.className = "cv-bullets";
         ab.schwerpunkte.forEach((t) => {
           const li = document.createElement("li");
           li.textContent = t;
@@ -679,16 +773,14 @@
         });
         box.appendChild(ul);
       }
-      paper.appendChild(box);
+      p2.appendChild(box);
     });
 
+    // Sprachkenntnisse
     if ((d.sprachkenntnisse || []).length) {
-      const secS = document.createElement("div");
-      secS.className = "docx-section";
-      secS.textContent = "Sprachen";
-      paper.appendChild(secS);
+      addBar("Sprachkenntnisse");
       const skv = document.createElement("div");
-      skv.className = "docx-kv";
+      skv.className = "cv-kv";
       d.sprachkenntnisse.forEach((sp) => {
         const s1 = document.createElement("span");
         s1.textContent = sp.sprache || "";
@@ -697,20 +789,24 @@
         skv.appendChild(s1);
         skv.appendChild(s2);
       });
-      paper.appendChild(skv);
+      p2.appendChild(skv);
     }
 
+    // Kompetenzen
     if ((d.kompetenzen || []).length) {
-      const secK = document.createElement("div");
-      secK.className = "docx-section";
-      secK.textContent = "Kompetenzen";
-      paper.appendChild(secK);
+      addBar("Kompetenzen");
+      const kompWrap = document.createElement("div");
+      kompWrap.className = "cv-komp";
       d.kompetenzen.forEach((k) => {
         const div = document.createElement("div");
         div.textContent = k;
-        paper.appendChild(div);
+        kompWrap.appendChild(div);
       });
+      p2.appendChild(kompWrap);
     }
+
+    p2.appendChild(makeFooter());
+    paper.appendChild(p2);
   }
 
   function makeInput(val, placeholder, onChange) {
