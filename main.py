@@ -59,8 +59,37 @@ def main():
     )
     api._attach_window(window)
 
+    def _apply_win32_taskbar_icon(win_title: str, ico_path: Path):
+        if not ico_path.exists():
+            return
+        try:
+            import ctypes
+            user32 = ctypes.windll.user32
+            IMAGE_ICON = 1
+            LR_LOADFROMFILE = 0x0010
+            WM_SETICON = 0x0080
+            ICON_SMALL = 0
+            ICON_BIG = 1
+
+            hwnd = user32.FindWindowW(None, win_title)
+            if not hwnd:
+                return
+            cx_big = user32.GetSystemMetrics(11) or 32
+            cy_big = user32.GetSystemMetrics(12) or 32
+            cx_sm = user32.GetSystemMetrics(49) or 16
+            cy_sm = user32.GetSystemMetrics(50) or 16
+            h_big = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, cx_big, cy_big, LR_LOADFROMFILE)
+            h_sm = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, cx_sm, cy_sm, LR_LOADFROMFILE)
+            if h_big:
+                user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, h_big)
+            if h_sm:
+                user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, h_sm)
+        except Exception as exc:
+            log.warning("Could not apply Win32 taskbar icon: %s", exc)
+
     def on_loaded():
         log.info("Window loaded")
+        _apply_win32_taskbar_icon(f"{APP_FULL_NAME} ({APP_VERSION})", assets_dir / "app_icon.ico")
         try:
             def on_drop(e):
                 files = (e.get("dataTransfer") or {}).get("files") or []
