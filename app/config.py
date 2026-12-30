@@ -19,8 +19,8 @@ DEFAULT_IAP_CLIENT_ID = "624391876858-r3s0gbleiivu0r79hv8f5tlk7o7kqjsr.apps.goog
 
 # Hard Datenschutz-Lock: ausschliesslich Vertex AI Europe West / EU (CH/EEA)
 ALLOWED_REGIONS: List[Dict[str, str]] = [
-    {"id": "europe-west6", "label": "europe-west6 · Zürich (CH)", "short": "Zürich (CH)", "country": "CH"},
     {"id": "eu", "label": "eu · Europa Multi-Region (EU)", "short": "EU Multi-Region", "country": "EU"},
+    {"id": "europe-west6", "label": "europe-west6 · Zürich (CH)", "short": "Zürich (CH)", "country": "CH"},
     {"id": "europe-west3", "label": "europe-west3 · Frankfurt (DE)", "short": "Frankfurt (EU)", "country": "EU"},
     {"id": "europe-west4", "label": "europe-west4 · Niederlande (NL)", "short": "Niederlande (EU)", "country": "EU"},
     {"id": "europe-west1", "label": "europe-west1 · Belgien (BE)", "short": "Belgien (EU)", "country": "EU"},
@@ -154,7 +154,7 @@ def default_config() -> Dict[str, Any]:
 
     return {
         "active_branch_id": "sargans",
-        "region": "europe-west6",
+        "region": "eu",
         "vertex_project": "next-crm-517706",
         "vertex_model": "gemini-4-hydrogen",
         "vertex_auth_mode": "crm_proxy",  # "crm_proxy" (Standard) | "api_key" | "service_account"
@@ -219,7 +219,7 @@ def load_config() -> Dict[str, Any]:
                     data["active_branch_id"] = "sargans"
                 save_config(data)
         if data.get("region") not in ALLOWED_REGION_IDS:
-            data["region"] = "europe-west6"
+            data["region"] = "eu"
         if data.get("vertex_model") not in ALLOWED_MODEL_IDS:
             data["vertex_model"] = "gemini-4-hydrogen"
         if data.get("vertex_auth_mode") not in ALLOWED_AUTH_MODES:

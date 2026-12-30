@@ -23,7 +23,7 @@ from app.vertex_client import build_extraction_prompt, sanitize_dossier_json, va
 
 def test_eu_region_lock():
     cfg = default_config()
-    assert validate_eu_region(cfg) == "europe-west6"
+    assert validate_eu_region(cfg) == "eu"
     assert all(b.get("id") != "sargans_fl" and "fl" not in (b.get("name") or "").lower() for b in cfg["branches"]), cfg["branches"]
     from app.config import ALLOWED_MODEL_IDS
     assert all(mid.startswith("gemini-4-") for mid in ALLOWED_MODEL_IDS), ALLOWED_MODEL_IDS
