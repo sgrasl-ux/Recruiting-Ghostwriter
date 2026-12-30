@@ -525,6 +525,45 @@ def test_iap_dual_lock_and_refresh():
             r = _crm_request("POST", "https://crm.nextwork.ch/api/ghostwriter/extract", "https://crm.nextwork.ch", cfg=cfg, json_body={"prompt": "x"})
             assert r.status_code == 200 and call_no["n"] == 2 and len(captured_posts) == 2
 
+    # 4. Single-browser-tab dual-lock flow: webbrowser.open called EXACTLY ONCE, HTTP 302 chains to CRM
+    import threading
+    import urllib.parse
+    import requests as rq
+    from app.crm_auth import CRMLoginSession
+
+    saved_crm = {}
+    with mock.patch("webbrowser.open") as fake_open, \
+         mock.patch("app.crm_auth.get_iap_client_secret", return_value="test_client_secret"), \
+         mock.patch("app.crm_auth.exchange_google_code_for_tokens", return_value={"id_token": fresh_tok, "refresh_token": "r", "email": "s.grasl@nextwork.ch", "exp": int(time.time()) + 3600}), \
+         mock.patch("app.crm_auth.exchange_code_for_token", return_value={"token": "gw_single_tab_tok", "user": {"name": "Stefan Grasl", "email": "s.grasl@nextwork.ch"}}), \
+         mock.patch("app.crm_auth.save_crm_session", side_effect=lambda t, u=None: saved_crm.update({"token": t, "user": u})):
+        ls = CRMLoginSession()
+        ls.start("https://crm.nextwork.ch", cfg=cfg, timeout_s=10, open_browser=True, require_iap=True)
+        for _ in range(40):
+            if fake_open.called:
+                break
+            threading.Event().wait(0.02)
+        assert fake_open.call_count == 1
+        g_qs = urllib.parse.parse_qs(urllib.parse.urlparse(fake_open.call_args[0][0]).query)
+        cb_url = g_qs["redirect_uri"][0]
+        # Google redirects to /callback -> MUST return 302 to CRM in the SAME tab
+        r1 = rq.get(cb_url, params={"code": "g_code_1", "state": g_qs["state"][0]}, allow_redirects=False, timeout=5)
+        assert r1.status_code == 302, (r1.status_code, r1.text)
+        crm_url = r1.headers["Location"]
+        assert crm_url.startswith("https://crm.nextwork.ch/ghostwriter/connect?"), crm_url
+        c_qs = urllib.parse.parse_qs(urllib.parse.urlparse(crm_url).query)
+        assert c_qs["callback"][0] == cb_url
+        # CRM redirects back to the SAME /callback -> MUST return 200 with auto-close script
+        r2 = rq.get(cb_url, params={"code": "c_code_1", "state": c_qs["state"][0]}, allow_redirects=False, timeout=5)
+        assert r2.status_code == 200 and "window.close()" in r2.text
+        for _ in range(40):
+            st = ls.get_status()
+            if st["status"] not in ("waiting_iap", "waiting_crm"):
+                break
+            threading.Event().wait(0.04)
+        assert st["status"] == "success" and saved_crm["token"] == "gw_single_tab_tok", st
+        assert fake_open.call_count == 1
+
     print("PASS: test_iap_dual_lock_and_refresh")
 
 

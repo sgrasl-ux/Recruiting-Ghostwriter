@@ -445,9 +445,10 @@ def verify_email_binding(iap_email: str, crm_email: str) -> None:
         )
 
 
-def _result_html(ok: bool, title: str, message: str) -> bytes:
+def _result_html(ok: bool, title: str, message: str, auto_close: bool = False) -> bytes:
     accent = "#16a34a" if ok else "#dc2626"
     icon = "&#10003;" if ok else "!"
+    close_js = "<script>setTimeout(() => { try { window.close(); } catch (e) {} }, 1200);</script>" if (ok and auto_close) else ""
     body = f"""<!DOCTYPE html>
 <html lang="de-CH">
 <head>
@@ -477,6 +478,7 @@ def _result_html(ok: bool, title: str, message: str) -> bytes:
     <h1>{title}</h1>
     <p>{message}</p>
   </div>
+  {close_js}
 </body>
 </html>"""
     return body.encode("utf-8")
@@ -511,7 +513,7 @@ def _run_loopback_step(
 
         def _finish(self, ok: bool, title: str, msg: str, err: str = "", code: str = "", token: str = "", user: Optional[dict] = None):
             result_holder.update({"ok": ok, "error": err, "code": code, "token": token, "user": user or {}})
-            self._send_html(200 if ok else 400, _result_html(ok, title, msg))
+            self._send_html(200 if ok else 400, _result_html(ok, title, msg, auto_close=ok))
             done_event.set()
 
         def do_GET(self):
@@ -679,100 +681,273 @@ class CRMLoginSession:
             self._user = {}
 
         def _worker():
-            try:
-                iap_id_token = ""
-                iap_email = ""
-
-                # Step 1: Google OIDC for IAP (skipped for local loopback dev)
-                if use_iap:
-                    client_id = get_iap_client_id(cfg)
-
-                    def _build_google_url(redirect_uri: str, state: str, challenge: str) -> str:
+            if not use_iap:
+                # Single-step loopback flow (local dev without Google IAP)
+                try:
+                    def _build_crm_url(redirect_uri: str, state: str, challenge: str) -> str:
                         params = {
-                            "client_id": client_id,
-                            "redirect_uri": redirect_uri,
-                            "response_type": "code",
-                            "scope": IAP_SCOPES,
-                            "access_type": "offline",
-                            "prompt": "select_account consent",
+                            "callback": redirect_uri,
+                            "state": state,
                             "code_challenge": challenge,
                             "code_challenge_method": "S256",
-                            "state": state,
+                            "app": "next-ghostwriter",
                         }
                         if hint_email:
                             params["login_hint"] = hint_email
-                        return f"{GOOGLE_AUTH_URL}?{urllib.parse.urlencode(params)}"
+                        return f"{base}/ghostwriter/connect?{urllib.parse.urlencode(params)}"
 
-                    g_res = _run_loopback_step(
-                        build_url_fn=_build_google_url,
+                    c_res = _run_loopback_step(
+                        build_url_fn=_build_crm_url,
                         timeout_s=timeout_s,
                         cancel_event=self._cancel_event,
                         register_server_fn=self._set_server,
                         open_browser=open_browser,
-                        success_title="Google-Schutz aktiv",
-                        success_msg="Schritt 1/2 fertig – der zweite Schritt für neXt Match CRM öffnet sich sofort.",
+                        success_title="Angemeldet",
+                        success_msg="Du bist sicher mit neXt Match CRM verbunden. Du kannst dieses Fenster jetzt schliessen.",
                     )
-                    if g_res.get("cancelled"):
+                    if c_res.get("cancelled"):
+                        return
+                    if c_res.get("token"):
+                        crm_token = c_res["token"]
+                        crm_user = c_res.get("user") or {}
+                    else:
+                        exchanged = exchange_code_for_token(
+                            crm_base_url=base,
+                            code=c_res["code"],
+                            code_verifier=c_res["code_verifier"],
+                            redirect_uri=c_res["redirect_uri"],
+                            cfg=cfg,
+                        )
+                        crm_token = exchanged["token"]
+                        crm_user = exchanged.get("user") or {}
+                    save_crm_session(crm_token, crm_user)
+                    with self._lock:
+                        self._state = "success"
+                        self._step_label = ""
+                        self._user = crm_user
+                        self._error = ""
+                except Exception as exc:
+                    log.warning("CRM loopback login failed: %s", exc)
+                    with self._lock:
+                        self._state = "error"
+                        self._step_label = ""
+                        self._error = str(exc)
+                return
+
+            # Single-browser-tab dual-lock flow:
+            # One loopback server on /callback routes by CSRF state:
+            #   g_state (Google OIDC) -> exchange -> HTTP 302 -> neXt CRM PKCE
+            #   c_state (neXt CRM)    -> show success & auto-close tab
+            g_state = secrets.token_urlsafe(32)
+            g_verifier, g_challenge = generate_pkce_pair()
+            c_state = secrets.token_urlsafe(32)
+            c_verifier, c_challenge = generate_pkce_pair()
+            client_id = get_iap_client_id(cfg)
+            parent = self
+
+            step_state: Dict[str, Any] = {
+                "iap_id_token": "",
+                "iap_email": "",
+                "done": False,
+                "error": "",
+                "crm_code": "",
+                "crm_token": "",
+                "crm_user": {},
+            }
+            done_event = threading.Event()
+            port_holder = {"port": 0}
+
+            class UnifiedHandler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, format, *args):
+                    pass  # Never log auth codes or query strings
+
+                def _send_html(self, status_code: int, payload: bytes):
+                    self.send_response(status_code)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+
+                def _redirect(self, location: str):
+                    self.send_response(302)
+                    self.send_header("Location", location)
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+
+                def _fail(self, title: str, msg: str):
+                    step_state["error"] = msg
+                    self._send_html(400, _result_html(False, title, msg, auto_close=False))
+                    done_event.set()
+
+                def do_GET(self):
+                    parsed = urllib.parse.urlparse(self.path)
+                    if parsed.path != "/callback":
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    port = port_holder["port"]
+                    cb_uri = f"http://127.0.0.1:{port}/callback"
+                    got_state = (qs.get("state") or [""])[0]
+
+                    if hmac.compare_digest(got_state, g_state) and not step_state["iap_id_token"]:
+                        got_err = (qs.get("error_description") or qs.get("error") or [""])[0]
+                        if got_err:
+                            self._fail("Google-Anmeldung abgebrochen", got_err)
+                            return
+                        code = (qs.get("code") or [""])[0]
+                        if not code:
+                            self._fail("Fehlender Anmeldecode", "Google hat keinen Anmeldecode übergeben.")
+                            return
+
+                        try:
+                            tok_info = exchange_google_code_for_tokens(
+                                code=code,
+                                code_verifier=g_verifier,
+                                redirect_uri=cb_uri,
+                                cfg=cfg,
+                            )
+                        except Exception as exc:
+                            self._fail("Google-Anmeldung fehlgeschlagen", str(exc))
+                            return
+
+                        step_state["iap_id_token"] = tok_info["id_token"]
+                        step_state["iap_email"] = tok_info["email"]
+
+                        with parent._lock:
+                            parent._state = "waiting_crm"
+                            parent._step_label = f"Schritt 2/2: Verbinde mit neXt CRM ({tok_info['email'] or 'gleiches Konto'})…"
+
+                        # Seamless 302 redirect inside the SAME browser tab (no second tab!)
+                        c_params = {
+                            "callback": cb_uri,
+                            "state": c_state,
+                            "code_challenge": c_challenge,
+                            "code_challenge_method": "S256",
+                            "app": "next-ghostwriter",
+                        }
+                        if tok_info["email"] or hint_email:
+                            c_params["login_hint"] = tok_info["email"] or hint_email
+                        self._redirect(f"{base}/ghostwriter/connect?{urllib.parse.urlencode(c_params)}")
                         return
 
-                    tok_info = exchange_google_code_for_tokens(
-                        code=g_res["code"],
-                        code_verifier=g_res["code_verifier"],
-                        redirect_uri=g_res["redirect_uri"],
-                        cfg=cfg,
+                    if hmac.compare_digest(got_state, c_state) and step_state["iap_id_token"]:
+                        got_err = (qs.get("error_description") or qs.get("error") or [""])[0]
+                        if got_err:
+                            self._fail("CRM-Anmeldung nicht abgeschlossen", got_err)
+                            return
+                        code = (qs.get("code") or [""])[0]
+                        if not code:
+                            self._fail("Fehlender Anmeldecode", "Das neXt CRM hat keinen Code übergeben.")
+                            return
+
+                        step_state["crm_code"] = code
+                        step_state["done"] = True
+                        self._send_html(
+                            200,
+                            _result_html(
+                                True,
+                                "Angemeldet",
+                                "Du bist mit neXt Match CRM verbunden – dieses Fenster schliesst sich automatisch.",
+                                auto_close=True,
+                            ),
+                        )
+                        done_event.set()
+                        return
+
+                    self._fail("Anmeldung abgelehnt", "Sicherheitsprüfung (State) fehlgeschlagen.")
+
+                def do_POST(self):
+                    parsed = urllib.parse.urlparse(self.path)
+                    if parsed.path != "/callback":
+                        self.send_response(404)
+                        self.end_headers()
+                        return
+                    length = int(self.headers.get("Content-Length") or "0")
+                    raw = self.rfile.read(min(length, 65536))
+                    try:
+                        data = json.loads(raw.decode("utf-8"))
+                    except Exception:
+                        self._fail("Ungültige Antwort", "Konnte Antwort nicht lesen.")
+                        return
+                    if not (step_state["iap_id_token"] and hmac.compare_digest(str(data.get("state") or ""), c_state)):
+                        self._fail("Anmeldung abgelehnt", "Sicherheitsprüfung fehlgeschlagen.")
+                        return
+                    code = str(data.get("code") or "").strip()
+                    token = str(data.get("token") or data.get("access_token") or "").strip()
+                    if not (code or token):
+                        self._fail("Anmeldung fehlgeschlagen", str(data.get("error") or "Weder Code noch Token erhalten."))
+                        return
+                    step_state["crm_code"] = code
+                    step_state["crm_token"] = token
+                    step_state["crm_user"] = data.get("user") if isinstance(data.get("user"), dict) else {}
+                    step_state["done"] = True
+                    self._send_html(
+                        200,
+                        _result_html(
+                            True,
+                            "Angemeldet",
+                            "Du bist mit neXt Match CRM verbunden – dieses Fenster schliesst sich automatisch.",
+                            auto_close=True,
+                        ),
                     )
-                    iap_id_token = tok_info["id_token"]
-                    iap_email = tok_info["email"]
+                    done_event.set()
 
-                    with self._lock:
-                        self._state = "waiting_crm"
-                        self._step_label = f"Schritt 2/2: Bitte neXt CRM im Browser bestätigen ({iap_email or 'gleiches Konto'})…"
+            server = http.server.HTTPServer(("127.0.0.1", 0), UnifiedHandler)
+            port = server.server_address[1]
+            port_holder["port"] = port
+            self._set_server(server)
 
-                # Step 2: CRM Ghostwriter PKCE flow
-                crm_hint = iap_email or hint_email
+            srv_thread = threading.Thread(target=server.serve_forever, daemon=True)
+            srv_thread.start()
+            try:
+                g_redirect = f"http://127.0.0.1:{port}/callback"
+                g_params = {
+                    "client_id": client_id,
+                    "redirect_uri": g_redirect,
+                    "response_type": "code",
+                    "scope": IAP_SCOPES,
+                    "access_type": "offline",
+                    "prompt": "select_account consent",
+                    "code_challenge": g_challenge,
+                    "code_challenge_method": "S256",
+                    "state": g_state,
+                }
+                if hint_email:
+                    g_params["login_hint"] = hint_email
+                auth_url = f"{GOOGLE_AUTH_URL}?{urllib.parse.urlencode(g_params)}"
+                if open_browser:
+                    webbrowser.open(auth_url)
 
-                def _build_crm_url(redirect_uri: str, state: str, challenge: str) -> str:
-                    params = {
-                        "callback": redirect_uri,
-                        "state": state,
-                        "code_challenge": challenge,
-                        "code_challenge_method": "S256",
-                        "app": "next-ghostwriter",
-                    }
-                    if crm_hint:
-                        params["login_hint"] = crm_hint
-                    return f"{base}/ghostwriter/connect?{urllib.parse.urlencode(params)}"
+                waited = 0.0
+                while not done_event.is_set() and not self._cancel_event.is_set() and waited < timeout_s:
+                    done_event.wait(0.25)
+                    waited += 0.25
 
-                c_res = _run_loopback_step(
-                    build_url_fn=_build_crm_url,
-                    timeout_s=timeout_s,
-                    cancel_event=self._cancel_event,
-                    register_server_fn=self._set_server,
-                    open_browser=open_browser,
-                    success_title="Angemeldet",
-                    success_msg="Du bist sicher mit neXt Match CRM verbunden. Du kannst dieses Fenster jetzt schliessen.",
-                )
-                if c_res.get("cancelled"):
+                if self._cancel_event.is_set():
                     return
+                if not done_event.is_set():
+                    raise TimeoutError("Zeitüberschreitung – bitte erneut auf «Mit neXt CRM anmelden» klicken.")
+                if step_state["error"]:
+                    raise RuntimeError(step_state["error"])
 
-                if c_res.get("token"):
-                    crm_token = c_res["token"]
-                    crm_user = c_res.get("user") or {}
+                if step_state["crm_token"]:
+                    crm_token = step_state["crm_token"]
+                    crm_user = step_state["crm_user"]
                 else:
                     exchanged = exchange_code_for_token(
                         crm_base_url=base,
-                        code=c_res["code"],
-                        code_verifier=c_res["code_verifier"],
-                        redirect_uri=c_res["redirect_uri"],
+                        code=step_state["crm_code"],
+                        code_verifier=c_verifier,
+                        redirect_uri=f"http://127.0.0.1:{port}/callback",
                         cfg=cfg,
-                        iap_id_token_override=iap_id_token,
+                        iap_id_token_override=step_state["iap_id_token"],
                     )
                     crm_token = exchanged["token"]
                     crm_user = exchanged.get("user") or {}
 
-                # Enforce strict 1:1 email binding between Google IAP and CRM user
-                verify_email_binding(iap_email, str(crm_user.get("email") or ""))
-
+                verify_email_binding(step_state["iap_email"], str(crm_user.get("email") or ""))
                 save_crm_session(crm_token, crm_user)
                 with self._lock:
                     self._state = "success"
@@ -785,6 +960,13 @@ class CRMLoginSession:
                     self._state = "error"
                     self._step_label = ""
                     self._error = str(exc)
+            finally:
+                try:
+                    server.shutdown()
+                    server.server_close()
+                except Exception:
+                    pass
+                self._set_server(None)
 
         self._thread = threading.Thread(target=_worker, daemon=True)
         self._thread.start()
