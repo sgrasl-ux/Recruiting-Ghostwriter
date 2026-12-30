@@ -1643,8 +1643,10 @@
         badge.textContent = `${res.available_count}/${res.models.length} aktiv`;
         badge.className = "badge " + (res.available_count > 0 ? "ok" : "danger");
         renderModelGrid();
-        toast.textContent = `✓ ${res.available_count} von ${res.models.length} Modellen erreichbar.`;
-        toast.className = "result-toast";
+        toast.textContent = res.available_count > 0
+          ? `✓ ${res.available_count} von ${res.models.length} Modellen erreichbar.`
+          : `0 von ${res.models.length} Modellen erreichbar – Details siehe Karten.`;
+        toast.className = res.available_count > 0 ? "result-toast" : "result-toast error";
       } finally { hideLoading(); }
     };
 

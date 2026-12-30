@@ -337,6 +337,14 @@ def _call_crm_proxy(
         if resp.status_code == 401:
             raise PermissionError("CRM-Sitzung abgelaufen – bitte in den Einstellungen neu anmelden.")
         if resp.status_code == 403:
+            detail = ""
+            try:
+                err_json = resp.json()
+                detail = str(err_json.get("error") or err_json.get("message") or "").strip()
+            except Exception:
+                detail = (resp.text or "")[:180].strip()
+            if detail:
+                raise PermissionError(f"Zugriff verweigert (HTTP 403): {detail}")
             raise PermissionError("Kein Ghostwriter-Recht oder Konto-Abweichung im neXt Match CRM.")
         if resp.status_code == 404:
             raise RuntimeError(f"CRM-Endpunkt nicht gefunden ({url}). Bitte Adresse prüfen.")
