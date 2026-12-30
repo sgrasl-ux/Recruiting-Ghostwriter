@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import docx
-import fitz
+import pymupdf as fitz
 from PIL import Image, ImageOps
 
 

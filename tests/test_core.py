@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 import docx
-import fitz
+import pymupdf as fitz
 from PIL import Image, ImageDraw
 
 from app.config import default_config, save_config

@@ -1343,6 +1343,44 @@
 
       fields.appendChild(rBase);
       fields.appendChild(rTpl);
+
+      // Per-branch default filename patterns (Word & PDF)
+      const rDx = document.createElement("div");
+      rDx.className = "branch-field-row";
+      const lDx = document.createElement("label");
+      lDx.textContent = "Word-Name";
+      const iDx = document.createElement("input");
+      iDx.className = "input";
+      iDx.value = b.docx_filename_pattern || "CV_{NACHNAME}_{VORNAME}.docx";
+      iDx.placeholder = "{VORNAME}_{NACHNAME}_{BERUF}.docx";
+      iDx.oninput = () => { b.docx_filename_pattern = iDx.value; };
+      const hDx = document.createElement("span");
+      hDx.className = "muted-sm";
+      hDx.style.fontSize = "11px";
+      hDx.textContent = "{VORNAME} {NACHNAME} {BERUF}";
+      rDx.appendChild(lDx);
+      rDx.appendChild(iDx);
+      rDx.appendChild(hDx);
+
+      const rPf = document.createElement("div");
+      rPf.className = "branch-field-row";
+      const lPf = document.createElement("label");
+      lPf.textContent = "PDF-Name";
+      const iPf = document.createElement("input");
+      iPf.className = "input";
+      iPf.value = b.pdf_filename_pattern || "Dossier_{NACHNAME}_{VORNAME}.pdf";
+      iPf.placeholder = "Dossier_{VORNAME}_{NACHNAME}_{BERUF}.pdf";
+      iPf.oninput = () => { b.pdf_filename_pattern = iPf.value; };
+      const hPf = document.createElement("span");
+      hPf.className = "muted-sm";
+      hPf.style.fontSize = "11px";
+      hPf.textContent = "{VORNAME} {NACHNAME} {BERUF}";
+      rPf.appendChild(lPf);
+      rPf.appendChild(iPf);
+      rPf.appendChild(hPf);
+
+      fields.appendChild(rDx);
+      fields.appendChild(rPf);
       card.appendChild(head);
       card.appendChild(fields);
       wrap.appendChild(card);

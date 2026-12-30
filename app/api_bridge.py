@@ -257,9 +257,30 @@ class GhostwriterAPI:
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
+    def _auto_select_branch_from_user(self, user: Dict[str, Any]) -> None:
+        branch_txt = (user.get("branch") or "").strip().lower()
+        if not branch_txt:
+            return
+        cfg = load_config()
+        branches = cfg.get("branches") or []
+        match_id = ""
+        for b in branches:
+            b_name = (b.get("name") or "").strip().lower()
+            b_id = (b.get("id") or "").strip().lower()
+            if branch_txt in b_name or b_name in branch_txt or branch_txt == b_id:
+                match_id = b["id"]
+                break
+            if ("zür" in branch_txt or "zuer" in branch_txt) and b_id == "zuerich":
+                match_id = b["id"]
+                break
+        if match_id and cfg.get("active_branch_id") != match_id:
+            cfg["active_branch_id"] = match_id
+            save_config(cfg)
+
     def get_crm_login_status(self) -> Dict[str, Any]:
         st = self._crm_login.get_status()
         if st.get("status") == "success":
+            self._auto_select_branch_from_user(st.get("user") or {})
             st["state"] = self.get_initial_state()
         return st
 
