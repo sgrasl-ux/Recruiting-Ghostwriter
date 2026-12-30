@@ -20,6 +20,7 @@ temp/
 # Secrets & local configs (never commit!)
 .env
 .env.*
+app/_build_secrets.py
 *service-account*.json
 *credentials*.json
 *.pem

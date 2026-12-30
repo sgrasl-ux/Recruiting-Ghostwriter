@@ -107,7 +107,18 @@ def get_iap_client_secret() -> str:
     env_sec = os.environ.get("NEXT_GHOSTWRITER_IAP_CLIENT_SECRET", "").strip()
     if env_sec:
         return env_sec
-    return get_secret(IAP_CLIENT_SECRET_KEY).strip()
+    stored = get_secret(IAP_CLIENT_SECRET_KEY).strip()
+    if stored:
+        return stored
+    # Fallback for packaged EXE builds (embedded locally at build time, never committed to Git)
+    try:
+        from app import _build_secrets  # type: ignore
+        embedded = str(getattr(_build_secrets, "IAP_CLIENT_SECRET", "") or "").strip()
+        if embedded:
+            return embedded
+    except Exception:
+        pass
+    return ""
 
 
 def save_iap_client_secret(client_secret: str) -> None:
